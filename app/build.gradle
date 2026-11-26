@@ -8,6 +8,18 @@ plugins {
     id "com.google.devtools.ksp"
 }
 
+// Coverture: release signing key settings, kept out of git (see .gitignore). The file holds
+// storeFile, storePassword, keyAlias and keyPassword. Without it, release builds fall back to the
+// debug key so the project still builds anywhere (e.g. CI or a fresh clone).
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+// Coverture: the CPU types to build separate APKs for (plus one universal APK with all of them).
+def covertureAbis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"]
+
 android {
     // Auxio implicitly depends on the native modules, explicitly specify it
     // here so the libraries are still stripped.
@@ -48,6 +60,28 @@ android {
         }
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            release {
+                storeFile file(keystoreProperties["storeFile"])
+                storePassword keystoreProperties["storePassword"]
+                keyAlias keystoreProperties["keyAlias"]
+                keyPassword keystoreProperties["keyPassword"]
+            }
+        }
+    }
+
+    // Coverture: one APK per CPU type plus a universal one (e.g. Coverture_1.0_arm64-v8a.apk).
+    // Skipped for single-CPU test builds (-Pabi=...), which already pick one CPU type.
+    splits {
+        abi {
+            enable !project.hasProperty("abi")
+            reset()
+            include(*covertureAbis)
+            universalApk true
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
@@ -58,9 +92,11 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
-            // Coverture: TEMPORARY - signed with the local debug key so optimized test builds can
-            // be installed. Replace with a real release key before sharing any APK.
-            signingConfig signingConfigs.debug
+            // Coverture: signed with the release key when keystore.properties exists, otherwise
+            // with the debug key (fine for testing, but never share debug-signed APKs).
+            signingConfig keystorePropertiesFile.exists()
+                ? signingConfigs.release
+                : signingConfigs.debug
 
             dependenciesInfo {
                 includeInApk = false
@@ -200,4 +236,23 @@ dependencies {
 
     // Fuzzy search
     implementation 'org.apache.commons:commons-text:1.15.0'
+}
+
+// Coverture: `gradlew :app:packageCoverture` builds the signed release APKs and copies them to
+// dist/<version>/ as Coverture_<version>_<cpu>.apk (plus _universal).
+tasks.register("packageCoverture", Copy) {
+    group = "build"
+    description = "Builds the release APKs and copies them to dist/ with readable names."
+    dependsOn "assembleRelease"
+
+    def version = android.defaultConfig.versionName
+    def releaseSigned = keystorePropertiesFile.exists()
+    from(layout.buildDirectory.dir("outputs/apk/release")) { include "*.apk" }
+    into rootProject.layout.projectDirectory.dir("dist/$version")
+    rename { String name -> name.replaceFirst(/^app-(.+)-release\.apk$/, "Coverture_${version}_\$1.apk") }
+    doFirst {
+        if (!releaseSigned) {
+            logger.warn("keystore.properties not found: these APKs are signed with the DEBUG key.")
+        }
+    }
 }

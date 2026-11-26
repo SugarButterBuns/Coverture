@@ -16,3 +16,9 @@ captures/
 .kotlin
 .aider*
 .env
+
+# Coverture: release signing (never commit) and packaged release APKs
+keystore.properties
+*.jks
+*.keystore
+dist/
