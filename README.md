@@ -1,191 +1,131 @@
-<p align="center"><img src="fastlane/metadata/android/en-US/images/icon.png" width="150"></p>
-<h1 align="center"><b>Auxio</b></h1>
-<h4 align="center">A simple, rational music player for Android.</h4>
+<p align="center"><img src="docs/screenshots/icon.png" width="150"></p>
+<h1 align="center"><b>Coverture</b></h1>
+<h4 align="center">Auxio, with your album art on the lock screen.</h4>
 <p align="center">
-    <a href="https://github.com/oxygencobalt/Auxio/releases/tag/v4.1.5">
-        <img alt="Latest Version" src="https://img.shields.io/static/v1?label=tag&message=v4.1.5&color=64B5F6&style=flat">
-    </a>
-    <a href="https://github.com/oxygencobalt/Auxio/releases/">
-        <img alt="Releases" src="https://img.shields.io/github/downloads/OxygenCobalt/Auxio/total.svg?color=4B95DE&style=flat">
+    <a href="https://github.com/SugarButterBuns/Coverture/releases/latest">
+        <img alt="Latest release" src="https://img.shields.io/github/v/release/SugarButterBuns/Coverture?label=release&color=64B5F6&style=flat">
     </a>
     <a href="https://www.gnu.org/licenses/gpl-3.0">
-        <img src="https://img.shields.io/badge/license-GPL%20v3-2B6DBE.svg?style=flat">
+        <img alt="License" src="https://img.shields.io/badge/license-GPL%20v3-2B6DBE.svg?style=flat">
     </a>
     <img alt="Minimum SDK Version" src="https://img.shields.io/badge/API-24%2B-1450A8?style=flat">
 </p>
-<h4 align="center"><a href="/CHANGELOG.md">Changelog</a> | <a href="https://github.com/OxygenCobalt/Auxio/wiki">Wiki</a> | <a href="https://github.com/OxygenCobalt/Auxio#Donate">Donate</a></h4>
-<p align="center">
-    <a href="https://f-droid.org/app/org.oxycblt.auxio"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" width="250"></a>
-    <a href="https://accrescent.app/app/org.oxycblt.auxio">
-        <img alt="Get it on Accrescent" src="https://accrescent.app/badges/get-it-on.png" width="250">
-    </a>
-</p>
-<p align="center">
-    <a href="https://hosted.weblate.org/engage/auxio/"><img height=64 src="https://hosted.weblate.org/widgets/auxio/-/strings/287x66-grey.png" alt="Translation status" /></a>
-</p>
+<h4 align="center"><a href="https://github.com/SugarButterBuns/Coverture/releases/latest">Download</a> | <a href="https://github.com/OxygenCobalt/Auxio">Original Auxio</a> | <a href="https://github.com/sponsors/OxygenCobalt">Support Auxio's developer</a></h4>
 
 ## About
 
-Auxio is a local music player with a fast, reliable UI/UX without the many useless features present in other music players. Built off of modern media playback libraries, Auxio has superior library support and listening quality compared to other apps that use outdated Android functionality. In short, **It plays music.**
+Coverture is a fork of [**Auxio**](https://github.com/OxygenCobalt/Auxio), the simple, fast, private local music player by [Alexander Capehart (OxygenCobalt)](https://github.com/OxygenCobalt). Everything that makes Auxio great is still here, unchanged. Coverture adds one thing Android doesn't do on its own: **a full-artwork lockscreen player**, so your album art is shown whole instead of cropped and dimmed behind the standard media controls.
 
-**The default branch is the development version of the repository. For a stable version, see the master branch.**
+Coverture installs alongside Auxio (it has its own app ID), so you can keep both.
 
-## Screenshots
+## Coverture vs Auxio
+
+<table>
+  <tr>
+    <th align="center">Auxio: Android's standard lock screen card</th>
+    <th align="center">Coverture: lockscreen player</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/lockscreen-stock-card.webp" width="360"><br><sub>Cover cropped to the card's shape and dimmed behind the controls. Drawn by Android, so no app can change it.</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/lockscreen-coverture.webp" width="300"><br><sub>The whole cover, uncropped, on a blurred backdrop of the art, with controls in a frosted card.</sub></td>
+  </tr>
+</table>
+
+| | Auxio | Coverture |
+|---|---|---|
+| Lock screen | Android's media card (cropped, dimmed cover) | Full-artwork player over the lock screen |
+| Unlocking | Normal lock screen | Swipe up (or the home gesture) goes straight to your PIN, pattern or fingerprint; the player closes once you're in |
+| Languages | All of Auxio's translations | Same; extra library-only languages are left out to save space |
+| Library, playback, ReplayGain, playlists, widgets, Android Auto, privacy | ✔ | ✔ Unchanged from Auxio 4.1.5 |
+
+### The lockscreen player
+
+- Full, uncropped album cover, a blurred backdrop of the art, and a compact time and date line.
+- Song, artist, seek bar and previous / play-pause / next controls in a frosted card; long titles scroll.
+- Appears when you wake your locked phone while music is playing, and stays out of the way when it isn't.
+- Never unlocks anything itself: it hands you to Android's own unlock prompt, and closes as soon as you unlock.
+- Turn it on in **Settings → Personalize → Lockscreen player**. On Android 14+, allow Coverture to show full-screen notifications when asked; that's how it opens over the lock screen (the same mechanism alarm apps use). The notification is silent and disappears immediately.
 
 <p align="center">
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/shot0.png" width=250>
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/shot1.png" width=250>
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/shot2.png" width=250>
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/shot3.png" width=250>
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/shot4.png" width=250>
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/shot5.png" width=250>
+    <img src="docs/screenshots/home.webp" width="250">
+    <img src="docs/screenshots/about.webp" width="250">
 </p>
 
+## Download
 
-## Features
+Get the latest APKs from the [Releases page](https://github.com/SugarButterBuns/Coverture/releases/latest):
+
+| File | For |
+|---|---|
+| `Coverture_<version>_arm64-v8a.apk` | Almost every phone from the last several years (pick this if unsure) |
+| `Coverture_<version>_armeabi-v7a.apk` | Older 32-bit phones |
+| `Coverture_<version>_x86_64.apk` / `_x86.apk` | Emulators and some tablets |
+| `Coverture_<version>_universal.apk` | Any device, but larger |
+
+Requires Android 7.0 or later.
+
+## Features (from Auxio)
 
 - Playback based on [Media3 ExoPlayer](https://developer.android.com/guide/topics/media/exoplayer)
 - Snappy UI derived from the latest Material Design guidelines
-- Opinionated UX that prioritizes ease of use over edge cases
-- Customizable behavior
-- Support for disc numbers, multiple artists, release types,
-precise/original dates, sort tags, and more
+- Support for disc numbers, multiple artists, release types, precise/original dates, sort tags, and more
 - Advanced artist system that unifies artists and album artists
 - SD Card-aware folder management
-- Reliable playlisting functionality
-- Playback state persistence
-- Android Auto support
-- Automatic gapless playback
-- Full ReplayGain support (On MP3, FLAC, OGG, OPUS, and MP4 files)
-- External equalizer support (ex. Wavelet)
-- Edge-to-edge
-- Embedded covers support
-- Search functionality
-- Headset autoplay
-- Stylish widgets that automatically adapt to their size
+- Reliable playlisting, playback state persistence, automatic gapless playback
+- Full ReplayGain support (MP3, FLAC, OGG, OPUS, and MP4 files)
+- External equalizer support, Android Auto support, headset autoplay
+- Stylish widgets that adapt to their size
 - Completely private and offline
-- No rounded album covers (if you want them)
 
 ## Permissions
 
 - Storage (`READ_MEDIA_AUDIO`, `READ_EXTERNAL_STORAGE`) to read and play your music files
 - Services (`FOREGROUND_SERVICE`, `WAKE_LOCK`) to keep the music playing in the background
-- Notifications (`POST_NOTIFICATION`) to indicate ongoing playback and music loading
-
-## Donate
-
-You can support Auxio's development through [my Github Sponsors page](https://github.com/sponsors/OxygenCobalt). Get the ability to prioritize features and have your profile added to the README, Release Changelogs, and even the app itself!
-
-<h3 align="center">Legendary supporters:</h3>
-<p align="center">
-    <a href="https://github.com/bkkellyh"><img src="https://avatars.githubusercontent.com/u/248118457?v=4" width=250 /></a> 
-    <a href="ttps://github.com/gruntstumper"><img src="https://avatars.githubusercontent.com/u/308816080?v=4" width=125 /></a> 
-</p>
-<h3 align="center">
-    <a href="https://github.com/bkkellyh">@bkkellyh</a> - <i>$500!</i>, <a href="https://github.com/gruntstumper">@gruntstumper</a> - $100
-</h3>
-
-<hr />
-
-<p align="center"><b>$8/month supporters:</b></p>
-
-<p align="center">
-    <a href="https://github.com/uku3lig"><img src="https://avatars.githubusercontent.com/u/61147779?v=4" width=50 /></a>
-</p>
-<p align="center">
-    And **1** Private Sponsor!
-</p>
+- Notifications (`POST_NOTIFICATIONS`) for playback and music loading, and to open the lockscreen player
+- Full-screen notifications (`USE_FULL_SCREEN_INTENT`) to show the lockscreen player over the lock screen (only used when the lockscreen player is turned on)
 
 ## Building
 
-Auxio relies on a patched version of Media3 that enables some extra playback features, alongside taglib for metadata
-parsing. This adds some caveats to the build process:
-1. `cmake` and `ninja-build` must be installed before building the project.
-2. The project uses submodules, so when cloning initially, use `git clone --recurse-submodules` to properly
-download the external code.
-3. You are **unable** to build this project on windows, as the custom Media3 build runs shell scripts that
-will only work on unix-based systems.
-
-### Set up Android Studio
-
-#### Install Android Studio.
+The project uses submodules, so clone it with:
 
 ```bash
-pkg -S android-studio
+git clone --recurse-submodules https://github.com/SugarButterBuns/Coverture.git
 ```
 
-#### Configuring Android Studio:
+You need Android Studio (or the Android SDK), JDK 21, and NDK 28.2.13676358.
 
-- Be sure to have NDK tools, version 28.2.13676358. You can search it on Languages & Frameworks > Android SDK.
-- Install Java-21 with your system package manager
-
-    ```bash
-    sudo pkg -S jdk21-openjdk
-    ```
-    Additionally: Set java version to jdk21-openjdk
-
-- Run ./gradlew assembleDebug
-
-#### Connecting to your Android Device
-
-You can connect your Mobile Phone through USB to run the app. 
-
-1. **Enable Developer Options on your phone**
-   - Go to **Settings > About phone**  
-   - Tap **Build number** 7 times until you see *"You are now a developer!"*
-
-2. **Enable USB debugging**
-   - Go to **Settings > Developer options**  
-   - Turn on **USB debugging**
-
-3. **Connect your phone to the computer**
-   - Use a USB cable  
-   - On your phone, accept the *Allow USB debugging?* prompt
-
-4. **Verify that your device is detected**
-   ```bash
-   cd ~/Android/Sdk/platform-tools
-   ./adb devices
-   ```
-
-Android Studio also offers virtual devices that come with this pre-configured.
-
-#### Install the app on the Android Phone
-To install the app on your physical device or emulator, run this command:
+**Linux / macOS** (with `cmake` and `ninja-build` installed):
 
 ```bash
-./gradlew installDebug
+./gradlew :app:assembleDebug
 ```
 
-Auxio should now appear in the list of Apps
+**Windows**: the FFmpeg and TagLib native libraries only build on Linux, so build them once in WSL (Ubuntu), then build normally:
 
-#### Load music to Auxio (Optional)
+```powershell
+wsl.exe -d Ubuntu-24.04 -- bash scripts/build-native-wsl.sh
+.\gradlew.bat :app:assembleDebug
+```
 
-You can move files from your pc to your device / emulator to test the music using this command:
+**Release APKs** (one per CPU type plus universal, in `dist/<version>/`):
 
 ```bash
-cd ~/Android/Sdk/platform-tools
-./adb push ~Music/ /sdcard/Music
+./gradlew :app:packageCoverture
 ```
 
-## Contributing
+Release builds are signed with the key described in a local, git-ignored `keystore.properties`
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without it they fall back to the debug key.
 
-Auxio accepts most contributions as long as they follow the [Contribution Guidelines](/.github/CONTRIBUTING.md).
+## Credits
 
-However, feature additions and major UI changes are less likely to be accepted. See
-[Why Are These Features Missing?](https://github.com/OxygenCobalt/Auxio/wiki/Why-Are-These-Features-Missing%3F)
-for more information.
+Coverture exists because of [Auxio](https://github.com/OxygenCobalt/Auxio) by [Alexander Capehart](https://github.com/OxygenCobalt) and its contributors and translators. If you enjoy the player, please consider [supporting Auxio's developer](https://github.com/sponsors/OxygenCobalt).
 
-
+Bugs in the lockscreen player or anything Coverture-specific belong here, not in Auxio's issue tracker.
 
 ## License
 
 [![GNU GPLv3 Image](https://www.gnu.org/graphics/gplv3-127x51.png)](http://www.gnu.org/licenses/gpl-3.0.en.html)
 
-Auxio is Free Software: You can use, study share and improve it at your
-will. Specifically you can redistribute and/or modify it under the terms of the
-[GNU General Public License](https://www.gnu.org/licenses/gpl.html) as
-published by the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+Coverture, like Auxio, is Free Software: you can use, study, share and improve it at your will. Specifically, you can redistribute and/or modify it under the terms of the [GNU General Public License](https://www.gnu.org/licenses/gpl.html) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
-More information can be found [here](https://github.com/OxygenCobalt/Auxio/wiki/Licenses).
+Coverture is based on Auxio, Copyright (C) Alexander Capehart and contributors. Licenses of third-party components can be found on [Auxio's wiki](https://github.com/OxygenCobalt/Auxio/wiki/Licenses).
