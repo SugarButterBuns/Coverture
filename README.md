@@ -26,7 +26,7 @@ Coverture installs alongside Auxio (it has its own app ID), so you can keep both
     <th align="center">Coverture: lockscreen player</th>
   </tr>
   <tr>
-    <td align="center" valign="top"><img src="docs/screenshots/lockscreen-stock-card.webp" width="360"><br><sub>Cover cropped to the card's shape and dimmed behind the controls. Drawn by Android, so no app can change it.</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/lockscreen-auxio.webp" width="300"><br><sub>Cover cropped to the card's shape and dimmed behind the controls. Drawn by Android, so no app can change it.</sub></td>
     <td align="center" valign="top"><img src="docs/screenshots/lockscreen-coverture.webp" width="300"><br><sub>The whole cover, uncropped, on a blurred backdrop of the art, with controls in a frosted card.</sub></td>
   </tr>
 </table>
