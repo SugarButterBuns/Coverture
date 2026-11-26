@@ -1,0 +1,63 @@
+<!--
+    Coverture: the launcher icon's artwork as a plain (non-adaptive) drawable, cropped to the
+    rounded-square icon shape, for use inside the app (e.g. beside the home screen title).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+
+    <group
+        android:translateX="-18"
+        android:translateY="-18">
+
+        <!-- Icon background, as a rounded square. -->
+        <path
+            android:fillColor="#DCEBFF"
+            android:pathData="M36,18 h36 a18,18 0 0 1 18,18 v36 a18,18 0 0 1 -18,18 h-36 a18,18 0 0 1 -18,-18 v-36 a18,18 0 0 1 18,-18 z" />
+
+        <!-- Album cover. -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M39,31 h30 a8,8 0 0 1 8,8 v30 a8,8 0 0 1 -8,8 h-30 a8,8 0 0 1 -8,-8 v-30 a8,8 0 0 1 8,-8 z"
+            android:strokeWidth="3"
+            android:strokeColor="#357ac9" />
+
+        <!-- Auxio's note. -->
+        <group
+            android:scaleX="1.7"
+            android:scaleY="1.7"
+            android:translateX="33.6"
+            android:translateY="33.6">
+            <path
+                android:fillColor="@android:color/transparent"
+                android:pathData="m 13,17 -3,3 -3,-3 3,-3"
+                android:strokeWidth="2"
+                android:strokeColor="#004894"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:fillColor="@android:color/transparent"
+                android:pathData="M 13,10.5 V 17"
+                android:strokeWidth="2"
+                android:strokeColor="#1a61ae"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:fillColor="@android:color/transparent"
+                android:pathData="m 13,4v 6.5"
+                android:strokeWidth="2"
+                android:strokeColor="#357ac9"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:fillColor="@android:color/transparent"
+                android:pathData="m 13,4 4,4"
+                android:strokeWidth="2"
+                android:strokeColor="#5093e4"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>

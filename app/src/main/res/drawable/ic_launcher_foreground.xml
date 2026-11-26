@@ -1,14 +1,26 @@
+<!--
+    Coverture: Auxio's note on a single album cover. The cover stays inside the adaptive icon
+    safe zone (66dp circle), so no launcher mask clips it.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- Album cover: white with a blue outline, 46x46 centered. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M39,31 h30 a8,8 0 0 1 8,8 v30 a8,8 0 0 1 -8,8 h-30 a8,8 0 0 1 -8,-8 v-30 a8,8 0 0 1 8,-8 z"
+        android:strokeWidth="3"
+        android:strokeColor="#357ac9" />
+
+    <!-- Auxio's note, unchanged, scaled to sit centered on the cover. -->
     <group
-        android:scaleX="2.835"
-        android:scaleY="2.835"
-        android:translateX="19.98"
-        android:translateY="19.98">
+        android:scaleX="1.7"
+        android:scaleY="1.7"
+        android:translateX="33.6"
+        android:translateY="33.6">
         <path
             android:fillColor="@android:color/transparent"
             android:pathData="m 13,17 -3,3 -3,-3 3,-3"

@@ -15,15 +15,23 @@ android {
     namespace "org.oxycblt.auxio"
 
     defaultConfig {
-        applicationId namespace
-        versionName "4.1.5"
-        versionCode 75
+        applicationId "io.github.sugarbutterbuns.coverture"
+        // Coverture: own version line. versionCode must stay above Auxio's (75) so updates
+        // install over earlier Coverture test builds; bump it by 1 for every release.
+        versionName "1.0"
+        versionCode 100
 
         minSdk min_sdk
         // randomly flickers between deprecated and required depending on what mood my gradle is in
         // keep it for safety
         compileSdk target_sdk
         targetSdk target_sdk
+
+        // Coverture: optional single-CPU build for testing, e.g. -Pabi=arm64-v8a
+        // (comma-separated for several). Without it, all CPU types are packaged.
+        if (project.hasProperty("abi")) {
+            ndk { abiFilters.addAll(project.property("abi").toString().split(",")) }
+        }
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -50,6 +58,9 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            // Coverture: TEMPORARY - signed with the local debug key so optimized test builds can
+            // be installed. Replace with a real release key before sharing any APK.
+            signingConfig signingConfigs.debug
 
             dependenciesInfo {
                 includeInApk = false
@@ -70,6 +81,16 @@ android {
     buildFeatures {
         viewBinding true
         buildConfig true
+    }
+
+    // Coverture: only ship the languages the app itself is translated into. Libraries (AndroidX,
+    // Material) bring strings for ~35 more languages the UI isn't translated into; users of those
+    // see English either way. Derived from the translation folders, so new translations are
+    // picked up automatically.
+    androidResources {
+        localeFilters += ["en"] + file("src/main/res").listFiles()
+            .findAll { it.name.startsWith("values-") && new File(it, "strings.xml").exists() }
+            .collect { it.name.substring("values-".length()) }
     }
 }
 

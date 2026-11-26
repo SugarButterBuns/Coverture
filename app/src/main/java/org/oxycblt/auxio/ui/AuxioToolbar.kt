@@ -183,6 +183,17 @@ constructor(
             }
         }
 
+    /**
+     * Coverture: an icon shown just before the title text (e.g. the app logo on the home screen),
+     * or null for none.
+     */
+    fun setTitleIcon(icon: android.graphics.drawable.Drawable?) {
+        binding.toolbarTitle.apply {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+            compoundDrawablePadding = resources.getDimensionPixelSize(R.dimen.spacing_small)
+        }
+    }
+
     var subtitle: CharSequence?
         get() = binding.toolbarSubtitle.text
         set(value) {

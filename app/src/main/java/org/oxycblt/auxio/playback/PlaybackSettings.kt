@@ -60,6 +60,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     val rememberPause: Boolean
     /** Whether to always exit when task is removed, even if playing. */
     val exitOnTaskRemoval: Boolean
+    /** Whether to show the full-artwork player over the lock screen (Coverture). */
+    val lockscreenPlayer: Boolean
 
     interface Listener {
         /** Called when one of the ReplayGain configurations have changed. */
@@ -136,6 +138,10 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
 
     override val exitOnTaskRemoval: Boolean
         get() = sharedPreferences.getBoolean(getString(R.string.set_key_task_exit), false)
+
+    override val lockscreenPlayer: Boolean
+        get() =
+            sharedPreferences.getBoolean(getString(R.string.set_key_lockscreen_player), false)
 
     override fun migrate() {
         // MusicMode was converted to PlaySong in 3.2.0

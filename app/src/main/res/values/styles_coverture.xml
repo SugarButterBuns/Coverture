@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Coverture: lockscreen player window. No open/close animation and no preview window, so the
+    player replaces the stock lock screen as soon as it is drawn. The accent theme is applied on
+    top at runtime (see LockscreenActivity).
+    -->
+    <style name="Theme.Coverture.Lockscreen" parent="Theme.Auxio.App">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

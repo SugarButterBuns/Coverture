@@ -32,6 +32,7 @@ import org.oxycblt.auxio.ForegroundListener
 import org.oxycblt.auxio.ForegroundServiceNotification
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.playback.lockscreen.LockscreenTrigger
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.Progression
@@ -50,6 +51,7 @@ private constructor(
     sessionHolderFactory: MediaSessionHolder.Factory,
     widgetComponentFactory: WidgetComponent.Factory,
     systemReceiverFactory: SystemPlaybackReceiver.Factory,
+    lockscreenTriggerFactory: LockscreenTrigger.Factory,
 ) : PlaybackStateManager.Listener {
     class Factory
     @Inject
@@ -60,6 +62,7 @@ private constructor(
         private val sessionHolderFactory: MediaSessionHolder.Factory,
         private val widgetComponentFactory: WidgetComponent.Factory,
         private val systemReceiverFactory: SystemPlaybackReceiver.Factory,
+        private val lockscreenTriggerFactory: LockscreenTrigger.Factory,
     ) {
         fun create(context: Context, foregroundListener: ForegroundListener) =
             PlaybackServiceFragment(
@@ -71,6 +74,7 @@ private constructor(
                 sessionHolderFactory,
                 widgetComponentFactory,
                 systemReceiverFactory,
+                lockscreenTriggerFactory,
             )
     }
 
@@ -86,6 +90,7 @@ private constructor(
             widgetComponent,
             onExitRequested = { playbackManager.endSession() },
         )
+    private val lockscreenTrigger = lockscreenTriggerFactory.create(context)
 
     private fun scheduleAutoStop() {
         autoStopJob?.cancel()
@@ -119,6 +124,7 @@ private constructor(
         sessionHolder.attach()
         widgetComponent.attach()
         systemReceiver.attach()
+        lockscreenTrigger.attach()
         playbackManager.addListener(this)
         updateAutoStopTimer(playbackManager.progression.isPlaying)
         return sessionHolder.token
@@ -177,6 +183,7 @@ private constructor(
         waitJob.cancel()
         playbackManager.removeListener(this)
         systemReceiver.release()
+        lockscreenTrigger.release()
         widgetComponent.release()
         sessionHolder.release()
         exoHolder.release()

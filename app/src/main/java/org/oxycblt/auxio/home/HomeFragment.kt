@@ -130,6 +130,13 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         binding.homeNormalToolbar.apply {
             setOnMenuItemClickListener(this@HomeFragment)
             MenuCompat.setGroupDividerEnabled(menu, true)
+            // Coverture: app icon beside the "Coverture" title.
+            setTitleIcon(
+                androidx.core.content.ContextCompat.getDrawable(
+                    requireContext(),
+                    R.drawable.ic_coverture_logo,
+                )
+            )
         }
 
         binding.homePager.apply {

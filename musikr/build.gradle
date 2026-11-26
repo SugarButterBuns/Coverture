@@ -86,7 +86,9 @@ tasks.register("assembleTaglib", Exec, {
     def jniDir = "$projectDir/src/main/cpp"
     def libs = new File("$jniDir/taglib/pkg")
     if (libs.exists()) {
-        commandLine "true"
+        // Already built (e.g. by scripts/build-native-wsl.sh). Disable the task rather than
+        // running `true`, which doesn't exist on Windows.
+        enabled = false
         return
     }
     def ndkDir = androidComponents.sdkComponents.ndkDirectory.get().asFile

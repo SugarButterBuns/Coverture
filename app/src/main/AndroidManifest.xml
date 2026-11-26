@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"  />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Coverture: opens the lockscreen player over the lock screen -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <!-- Bluetooth auto-connect functionality (Disabled until permission workflow can be made) -->
 <!--    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />-->
@@ -144,6 +146,19 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <!--
+        Coverture: full-artwork player shown over the lock screen. Kept in its own task so it
+        never brings the main app forward on top of the lock screen.
+        -->
+        <activity
+            android:name=".playback.lockscreen.LockscreenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.lockscreen"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.Coverture.Lockscreen" />
 
         <!-- Tasker 'start service' integration -->
         <activity

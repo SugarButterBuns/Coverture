@@ -17,6 +17,13 @@
             app:key="@string/set_key_bar_action"
             app:title="@string/set_bar_action" />
 
+        <!-- Coverture -->
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_lockscreen_player"
+            app:summary="@string/set_lockscreen_player_desc"
+            app:title="@string/set_lockscreen_player" />
+
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/set_behavior">

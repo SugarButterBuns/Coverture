@@ -118,6 +118,8 @@
     <string name="lbl_sort_dsc">Descending</string>
 
     <string name="lbl_playback">Now playing</string>
+    <string name="lbl_lockscreen_player">Lockscreen player</string>
+    <string name="lbl_lockscreen_unlock">Swipe up to unlock</string>
     <string name="lbl_equalizer">Equalizer</string>
     <string name="lbl_play">Play</string>
     <string name="lbl_shuffle">Shuffle</string>
@@ -187,6 +189,7 @@
     <string name="lbl_github">Make an issue on GitHub</string>
     <string name="lbl_email">Send an email</string>
     <string name="lbl_donate">Donate</string>
+    <string name="lbl_donate_auxio">Donate to Auxio\'s original developer</string>
     <string name="lbl_supporters">Supporters</string>
 
     <!-- Long Namespace | Longer Descriptions -->
@@ -207,7 +210,7 @@
     <!-- As in music library -->
     <string name="lng_search_library">Search your library…</string>
     <string name="lng_tasker_start">
-        Starts Auxio using the previously saved state. If no saved state is available, all songs will be shuffled. Playback will start immediately.
+        Starts Coverture using the previously saved state. If no saved state is available, all songs will be shuffled. Playback will start immediately.
         \n\nWARNING: Be careful controlling this service, if you close it and then try to use it again, you will probably crash the app.
     </string>
     <string name="lng_empty_songs">Your songs will show up here.</string>
@@ -261,6 +264,9 @@
     <string name="set_keep_shuffle_desc">Keep shuffle on when playing a new song</string>
     <string name="set_task_exit">Always exit on close</string>
     <string name="set_task_exit_desc">Stop playback when removed from recents, even if playing</string>
+    <string name="set_lockscreen_player">Lockscreen player</string>
+    <string name="set_lockscreen_player_desc">Show the full album cover and controls over the lock screen while music is playing</string>
+    <string name="set_lockscreen_player_permission">Allow Coverture to show full-screen notifications so the player can open over the lock screen</string>
 
     <string name="set_content">Content</string>
     <string name="set_content_desc">Control how music and images are loaded</string>
@@ -360,6 +366,7 @@
 
     <string name="desc_play_pause">Play or pause</string>
     <string name="desc_skip_next">Skip to next song</string>
+    <string name="desc_lockscreen_cover">Album cover</string>
     <string name="desc_skip_prev">Skip to last song</string>
     <string name="desc_change_repeat">Change repeat mode</string>
     <string name="desc_shuffle">Turn shuffle on or off</string>
@@ -373,7 +380,7 @@
     <string name="desc_add_folder">Add folder</string>
     <string name="desc_music_location_delete">Remove folder</string>
 
-    <string name="desc_auxio_icon">Auxio icon</string>
+    <string name="desc_auxio_icon">Coverture icon</string>
     <string name="desc_no_cover">Album cover</string>
     <string name="desc_album_cover">Album cover for %s</string>
     <string name="desc_artist_image">Artist image for %s</string>

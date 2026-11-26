@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Coverture: full-artwork player shown over the lock screen (see LockscreenActivity).
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/lockscreen_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
+
+    <!-- Blurred cover behind everything: a tiny downscaled copy of the art, stretched. -->
+    <ImageView
+        android:id="@+id/lockscreen_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#8C000000" />
+
+    <LinearLayout
+        android:id="@+id/lockscreen_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/spacing_large">
+
+        <!-- Time and date on one compact line, like the iOS lock screen player. -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_large"
+            android:baselineAligned="true"
+            android:orientation="horizontal">
+
+            <TextClock
+                android:id="@+id/lockscreen_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="h:mm a"
+                android:format24Hour="H:mm"
+                android:textColor="@android:color/white"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/lockscreen_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/spacing_medium"
+                android:format12Hour="EEE MMM d, yyyy"
+                android:format24Hour="EEE MMM d, yyyy"
+                android:textColor="#CCFFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <!-- The cover, shown in full: no square crop, scaled to fit. -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:paddingVertical="@dimen/spacing_large">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/lockscreen_cover"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/desc_lockscreen_cover"
+                android:scaleType="fitCenter"
+                app:shapeAppearance="@style/ShapeAppearance.Material3.Corner.Large"
+                tools:src="@drawable/ic_song_48" />
+
+        </FrameLayout>
+
+        <!-- Frosted card with the song info and controls, like the iOS lock screen. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_lockscreen_card"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/spacing_medium"
+            android:paddingTop="@dimen/spacing_medium"
+            android:paddingBottom="@dimen/spacing_small">
+
+        <TextView
+            android:id="@+id/lockscreen_song"
+            style="@style/Widget.Auxio.TextView.Primary.Compact"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textAlignment="center"
+            android:textColor="@android:color/white"
+            android:textStyle="bold"
+            tools:text="Song Name" />
+
+        <TextView
+            android:id="@+id/lockscreen_artist"
+            style="@style/Widget.Auxio.TextView.Secondary.Compact"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textAlignment="center"
+            android:textColor="#CCFFFFFF"
+            tools:text="Artist Name" />
+
+        <org.oxycblt.auxio.playback.ui.StyledSeekBar
+            android:id="@+id/lockscreen_seek_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_tiny" />
+
+        <org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButtonGroup
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:spacing="@dimen/spacing_medium">
+
+                <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
+                    android:id="@+id/lockscreen_skip_prev"
+                    style="@style/Widget.Auxio.Button.Playback.Skip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/desc_skip_prev"
+                    app:icon="@drawable/ic_skip_prev_24"
+                    app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large.Narrow" />
+
+                <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
+                    android:id="@+id/lockscreen_play_pause"
+                    style="@style/Widget.Auxio.Button.Playback.PlayPause"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/desc_play_pause"
+                    app:icon="@drawable/sel_playing_state_24"
+                    app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large" />
+
+                <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
+                    android:id="@+id/lockscreen_skip_next"
+                    style="@style/Widget.Auxio.Button.Playback.Skip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/desc_skip_next"
+                    app:icon="@drawable/ic_skip_next_24"
+                    app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large.Narrow" />
+
+            </org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButtonGroup>
+        </org.oxycblt.auxio.playback.ui.ForcedLTRFrameLayout>
+
+        </LinearLayout>
+
+        <!-- Swipe-up hint. Tapping it also unlocks. -->
+        <TextView
+            android:id="@+id/lockscreen_unlock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="@dimen/spacing_medium"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="@dimen/spacing_small"
+            android:text="@string/lbl_lockscreen_unlock"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
+            android:textColor="#B3FFFFFF" />
+
+    </LinearLayout>
+</FrameLayout>
