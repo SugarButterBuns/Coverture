@@ -5,8 +5,8 @@ including the full-artwork lockscreen player, and installs as a normal update ov
 **Screen reader users, please read [the downsides](#the-downsides) before updating**: TalkBack
 can't read 2.0's screens yet.
 
-> This is a large rewrite, so this first release is marked as a **pre-release**. If something
-> doesn't work the way it did in 1.0, please [open an issue](https://github.com/SugarButterBuns/Coverture/issues).
+> This is a large rewrite. If something doesn't work the way it did in 1.0, please
+> [open an issue](https://github.com/SugarButterBuns/Coverture/issues).
 
 ## Updating from 1.0
 
@@ -51,7 +51,7 @@ whose compiler refuses to build code that misuses memory or shares data unsafely
   carries all four copies, is 33 MB instead of 11 MB.
 - **Brand-new code.** 1.0 was built on code Auxio's users had tested for years. 2.0 has been
   tested on emulators for Android 7 to 17 and on one real phone, so some problems will only show
-  up on other devices. That's why this is a pre-release.
+  up on other devices. If you find one, please open an issue.
 - **Some Android conveniences have to be rebuilt by hand.** Standard Android apps get features
   like screen reader support from the system's built-in screen parts. Because 2.0 draws its own,
   each of these has to be added deliberately; following the system font size and "Remove
