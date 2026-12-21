@@ -1,9 +1,9 @@
 # Coverture (Rust) — architecture and ground rules
 
-Coverture is being rewritten from Kotlin/Java/C++ (a fork of Auxio 4.1.5, in
-`../original/`) into **100% Rust**, keeping **every feature** of the original.
-`../original/` is the source of truth for behaviour: when in doubt, read the
-Kotlin and do what it does.
+Coverture 2.0 is a rewrite of Coverture 1.0 (Kotlin/Java/C++, a fork of Auxio
+4.1.5) in **100% Rust**, keeping the original's features (screen reader support
+is still missing). The 1.0 code, on the `stable-v4.1.5` branch, is the source of
+truth for behaviour: when in doubt, read the Kotlin and do what it does.
 
 ## Ground rules (non-negotiable)
 
