@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget colors below Android 12: the original "Blue" scheme (colors_ui.xml), day. -->
+    <color name="widget_primary">#37618E</color>
+    <color name="widget_on_primary">#FFFFFF</color>
+    <color name="widget_surface">#F8F9FF</color>
+    <color name="widget_on_surface">#191C20</color>
+    <color name="widget_surface_inverse">#2E3135</color>
+    <color name="widget_on_surface_inverse">#EFF0F7</color>
+    <color name="widget_control_normal">#43474E</color>
+</resources>

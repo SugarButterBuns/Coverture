@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-pa/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">ਹੁਣ ਚੱਲ ਰਿਹਾ ਹੈ</string>
+    <string name="lbl_start_playback">ਪਲੇਬੈਕ ਸ਼ੁਰੂ ਕਰੋ</string>
+    <string name="lng_widget">ਸੰਗੀਤ ਪਲੇਬੈਕ ਵੇਖੋ ਅਤੇ ਕੰਟਰੋਲ ਕਰੋ</string>
+    <string name="def_playback">ਕੋਈ ਸੰਗੀਤ ਨਹੀਂ ਚੱਲ ਰਿਹਾ</string>
+    <string name="desc_change_repeat">ਦੁਹਰਾਓ ਮੋਡ ਬਦਲੋ</string>
+    <string name="desc_no_cover">ਐਲਬਮ ਕਵਰ</string>
+    <string name="desc_album_cover">%s ਲਈ ਐਲਬਮ ਕਵਰ</string>
+    <string name="desc_play_pause">ਚਲਾਓ ਜਾਂ ਰੋਕੋ</string>
+    <string name="desc_shuffle">ਸ਼ਫਲ ਚਾਲੂ ਜਾਂ ਬੰਦ ਕਰੋ</string>
+    <string name="desc_skip_next">ਅਗਲੇ ਗੀਤ \'ਤੇ ਜਾਓ</string>
+    <string name="desc_skip_prev">ਆਖਰੀ ਗੀਤ \'ਤੇ ਜਾਓ</string>
+    <string name="lbl_indexer">ਸੰਗੀਤ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ</string>
+    <string name="lbl_indexing">ਸੰਗੀਤ ਲੋਡ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ</string>
+    <string name="lng_indexing">ਤੁਹਾਡੀ ਸੰਗੀਤ ਲਾਇਬ੍ਰੇਰੀ ਨੂੰ ਲੋਡ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…</string>
+    <string name="fmt_indexing">ਤੁਹਾਡੀ ਸੰਗੀਤ ਲਾਇਬਰੇਰੀ ਲੋਡ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ… (%1$d/%2$d)</string>
+    <string name="lbl_observing">ਸੰਗੀਤ ਲਾਇਬ੍ਰੇਰੀ ਦੀ ਨਿਗਰਾਨੀ ਕਰ ਰਿਹਾ</string>
+    <string name="lng_observing">ਤਬਦੀਲੀਆਂ ਲਈ ਤੁਹਾਡੀ ਸੰਗੀਤ ਲਾਇਬ੍ਰੇਰੀ ਦੀ ਨਿਗਰਾਨੀ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ…</string>
+    <string name="lbl_queue">ਕਤਾਰ</string>
+    <string name="lbl_shuffle_shortcut_short">ਸ਼ਫਲ</string>
+    <string name="lbl_shuffle_shortcut_long">ਸਭ ਨੂੰ ਸ਼ਫਲ ਕਰੋ</string>
+    <string name="lng_tasker_start">ਪਹਿਲਾਂ ਸੁਰੱਖਿਅਤ ਕੀਤੀ ਸਥਿਤੀ ਦੀ ਵਰਤੋਂ ਕਰਕੇ Auxio ਨੂੰ ਸ਼ੁਰੂ ਕਰਦਾ ਹੈ। ਜੇਕਰ ਕੋਈ ਰੱਖਿਅਤ ਸਥਿਤੀ ਉਪਲਬਧ ਨਹੀਂ ਹੈ, ਤਾਂ ਸਾਰੇ ਗੀਤ ਸ਼ਫਲ ਤੇ ਚੱਲਣਗੇ ਅਤੇ ਪਲੇਬੈਕ ਤੁਰੰਤ ਸ਼ੁਰੂ ਹੋ ਜਾਵੇਗਾ। \n \nਚੇਤਾਵਨੀ: ਇਸ ਸੇਵਾ ਨੂੰ ਨਿਯੰਤਰਿਤ ਕਰਨ ਵਿੱਚ ਸਾਵਧਾਨ ਰਹੋ, ਜੇਕਰ ਤੁਸੀਂ ਇਸਨੂੰ ਬੰਦ ਕਰਦੇ ਹੋ ਅਤੇ ਫਿਰ ਇਸਨੂੰ ਦੁਬਾਰਾ ਵਰਤਣ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰਦੇ ਹੋ, ਤਾਂ ਤੁਸੀਂ ਸ਼ਾਇਦ ਐਪ ਨੂੰ ਕ੍ਰੈਸ਼ ਕਰ ਦਿਓਗੇ।</string>
+    <string name="err_no_app">ਕੋਈ ਐਪ ਨਹੀਂ ਮਿਲੀ ਜੋ ਇਸ ਕਾਰਜ ਨੂੰ ਸੰਭਾਲ ਸਕਦੀ ਹੈ</string>
+    <string name="lbl_copied">ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
+    <string name="lbl_all_songs">ਸਾਰੇ ਗੀਤ</string>
+    <string name="lbl_songs">ਗੀਤ</string>
+    <string name="lbl_albums">ਐਲਬਮ</string>
+    <string name="lbl_artists">ਕਲਾਕਾਰ</string>
+    <string name="lbl_genres">ਸ਼ੈਲੀਆਂ</string>
+    <string name="lbl_playlists">ਪਲੇਅ-ਲਿਸਟਾਂ</string>
+    <string name="lbl_search">ਖੋਜੋ</string>
+</resources>

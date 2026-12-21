@@ -1,0 +1,7 @@
+[package]
+name = "legacy-sqlite"
+version = "0.1.0"
+edition = "2024"
+description = "Minimal read-only pure-Rust SQLite file reader (for migrating legacy Room databases)."
+
+[dependencies]

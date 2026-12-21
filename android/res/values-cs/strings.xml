@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-cs/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Právě hraje</string>
+    <string name="lbl_start_playback">Spustit přehrávání</string>
+    <string name="lng_widget">Zobrazení a ovládání přehrávání hudby</string>
+    <string name="def_playback">Nehraje žádná hudba</string>
+    <string name="desc_change_repeat">Změnit režim opakování</string>
+    <string name="desc_no_cover">Obal alba</string>
+    <string name="desc_album_cover">Obal alba %s</string>
+    <string name="desc_play_pause">Přehrát nebo pozastavit</string>
+    <string name="desc_shuffle">Vypnout nebo zapnout náhodné přehrávání</string>
+    <string name="desc_skip_next">Přeskočit na další skladbu</string>
+    <string name="desc_skip_prev">Přeskočit na předchozí skladbu</string>
+    <string name="lbl_indexer">Načítání hudby</string>
+    <string name="lbl_indexing">Načítání hudby</string>
+    <string name="lng_indexing">Načítání vaší hudební knihovny…</string>
+    <string name="fmt_indexing">Načítání hudební knihovny… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Monitorování hudební knihovny</string>
+    <string name="lng_observing">Sledování změn v hudební knihovně…</string>
+    <string name="lbl_queue">Fronta</string>
+    <string name="lbl_shuffle_shortcut_short">Náhodně</string>
+    <string name="lbl_shuffle_shortcut_long">Vše náhodně</string>
+    <string name="lng_tasker_start">Spustí Auxio pomocí naposledy uloženého stavu. Pokud není dostupný žádný uložený stav, budou náhodně přehrány všechny skladby. Přehrávání se spustí ihned. \n \nVAROVÁNÍ: při ovládání této služby buďte opatrní, pokud ji zavřete a pak se ji znovu pokusíte použít, aplikace nejspíše spadne.</string>
+    <string name="err_no_app">Nebyla nalezena žádná aplikace, která by dokázala vykonat tuto akci</string>
+    <string name="lbl_copied">Zkopírovat</string>
+    <string name="err_share_failed">Toto nelze sdílet</string>
+    <string name="err_share_too_large">Toto je příliš velké na sdílení</string>
+    <string name="lbl_all_songs">Všechny skladby</string>
+    <string name="lbl_songs">Skladby</string>
+    <string name="lbl_albums">Alba</string>
+    <string name="lbl_artists">Umělci</string>
+    <string name="lbl_genres">Žánry</string>
+    <string name="lbl_playlists">Seznamy skladeb</string>
+    <string name="lbl_more">Více</string>
+    <string name="lbl_search">Hledat</string>
+</resources>

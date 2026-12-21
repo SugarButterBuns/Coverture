@@ -1,0 +1,345 @@
+// List rows (list/recycler/ViewHolders.kt, detail adapters, queue adapter).
+
+import { Theme, Type, Dims, Anim } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Str } from "generated/strings.slint";
+import { StrKey } from "lookup.slint";
+import { Txt, Icon, IconButton, StateLayer, Divider } from "basics.slint";
+import { CoverView } from "cover.slint";
+import { ListRow, RowKind, InfoKind, MusicType } from "../contract.slint";
+
+/// Text helpers shared by rows, detail headers and menus.
+export global Fmt {
+    public pure function title(r: ListRow) -> string {
+        return r.title != "" ? r.title : StrKey.get(r.title-key);
+    }
+    public pure function album-count(n: int) -> string {
+        return n > 0 ? Str.fmt_album_count(n) : Str.def_album_count;
+    }
+    public pure function song-count(n: int) -> string {
+        return n > 0 ? Str.fmt_song_count(n) : Str.def_song_count;
+    }
+    public pure function info(kind: InfoKind, text: string, text-key: string, a: int, b: int, extra: string) -> string {
+        if kind == InfoKind.album-song-counts {
+            return Str.fmt_two(album-count(a), song-count(b));
+        }
+        if kind == InfoKind.artist-song-counts {
+            return Str.fmt_two(Str.fmt_artist_count(a), Str.fmt_song_count(b));
+        }
+        if kind == InfoKind.song-count {
+            return song-count(a);
+        }
+        if kind == InfoKind.album-info {
+            return Str.fmt_three(text != "" ? text : Str.def_date, Str.fmt_song_count(a), extra);
+        }
+        if kind == InfoKind.song-count-duration {
+            return Str.fmt_two(song-count(a), extra);
+        }
+        return text != "" ? text : (text-key != "" ? StrKey.get(text-key) : "");
+    }
+    public pure function row-info(r: ListRow) -> string {
+        return info(r.info, r.subtitle, r.subtitle-key, r.count-a, r.count-b, r.extra);
+    }
+}
+
+/// item_song / item_parent / item_album_song / headers, chosen by `row.kind`.
+export component MusicRow inherits Rectangle {
+    in property <ListRow> item;
+    /// Show the overflow (more) button.
+    in property <bool> show-menu: true;
+    callback clicked();
+    callback long-pressed();
+    callback menu();
+    callback sort();
+    callback edit();
+
+    property <bool> is-item: item.kind == RowKind.song || item.kind == RowKind.album || item.kind == RowKind.artist
+        || item.kind == RowKind.genre || item.kind == RowKind.playlist || item.kind == RowKind.album-song;
+    property <length> cover-size: item.kind == RowKind.song || item.kind == RowKind.album-song ? 48px : 56px;
+    height: item.kind == RowKind.header || item.kind == RowKind.sort-header || item.kind == RowKind.edit-header ? 48px
+        : item.kind == RowKind.disc-header ? 56px
+        : item.kind == RowKind.divider ? 1px
+        // Taller when a large system font size needs it (the original's rows wrap their content).
+        : max(cover-size, Type.title-medium.line + Type.body-medium.line) + 24px;
+    background: Theme.palette.surface;
+    // Kept as a ready-made image, so that an animation elsewhere in the window (the bar's scrolling
+    // title) redraws a row with one copy. Not the playing row: its indicator changes every tick.
+    cache-rendering-hint: !(item.active && Anim.playing);
+    accessible-role: list-item;
+    accessible-label: Fmt.title(item);
+
+    if root.is-item: Rectangle {
+        // sel_item_activated_bg
+        background: root.item.selected ? Theme.palette.primary.transparentize(0.88) : transparent;
+        StateLayer {
+            pressed: ta.pressed;
+            hovered: ta.has-hover;
+        }
+        ta := TouchArea {
+            clicked => {
+                if !lp.fired { root.clicked(); }
+                lp.fired = false;
+            }
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down {
+                    if e.button == PointerEventButton.right {
+                        root.long-pressed();
+                    } else {
+                        lp.fired = false;
+                        lp.running = true;
+                    }
+                } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                    lp.running = false;
+                }
+            }
+            moved => {
+                if abs(self.mouse-x - self.pressed-x) > 8px || abs(self.mouse-y - self.pressed-y) > 8px {
+                    lp.running = false;
+                }
+            }
+        }
+        lp := Timer {
+            property <bool> fired;
+            interval: 450ms;
+            running: false;
+            triggered => {
+                self.running = false;
+                self.fired = true;
+                root.long-pressed();
+            }
+        }
+        CoverView {
+            x: Theme.mx(16px, self.width, root.width);
+            y: 12px;
+            width: root.cover-size;
+            height: root.cover-size;
+            cover: root.item.cover;
+            type: root.item.type;
+            circular: root.item.kind == RowKind.artist;
+            corner: Theme.cover-corner-small;
+            icon-size: root.item.kind == RowKind.song || root.item.kind == RowKind.album-song ? 24px : 32px;
+            active: root.item.active;
+            selected: root.item.selected;
+            text: root.item.kind == RowKind.album-song && root.item.number > 0 ? ("" + root.item.number) : "";
+            opacity: root.item.dimmed && !root.item.active ? 0.5 : 1;
+        }
+        property <length> text-x: 16px + root.cover-size + 16px;
+        property <length> text-w: root.width - self.text-x - (root.show-menu ? 12px + 48px + 12px : 16px);
+        VerticalLayout {
+            x: Theme.mx(parent.text-x, self.width, root.width);
+            width: parent.text-w;
+            alignment: center;
+            Txt {
+                text: Fmt.title(root.item);
+                style: Type.title-medium;
+                color: root.item.active ? Theme.palette.primary : Theme.text-primary;
+                opacity: root.item.dimmed && !root.item.active ? 0.5 : 1;
+            }
+            Txt {
+                text: root.item.kind == RowKind.album-song ? root.item.extra : Fmt.row-info(root.item);
+                style: Type.body-medium;
+                color: Theme.text-secondary;
+                opacity: root.item.dimmed && !root.item.active ? 0.5 : 1;
+            }
+        }
+        if root.show-menu: IconButton {
+            x: Theme.mx(root.width - 12px - 48px, 48px, root.width);
+            y: (parent.height - self.height) / 2;
+            icon: Icons.more-24;
+            accessible-name: Str.lbl_more;
+            clicked => { root.menu(); }
+        }
+    }
+
+    if root.item.kind == RowKind.header: Txt {
+        x: 16px;
+        width: parent.width - 32px;
+        height: 48px;
+        text: Fmt.title(root.item);
+        style: Type.label-large-em;
+        color: Theme.palette.secondary;
+    }
+
+    if root.item.kind == RowKind.sort-header || root.item.kind == RowKind.edit-header: Rectangle {
+        Txt {
+            x: Theme.mx(16px, self.width, root.width);
+            width: root.width - 16px - 12px - 48px * (root.item.kind == RowKind.edit-header ? 2 : 1) - 12px;
+            height: 48px;
+            text: Fmt.title(root.item);
+            style: Type.label-large-em;
+            color: Theme.palette.secondary;
+        }
+        if root.item.kind == RowKind.edit-header: IconButton {
+            x: Theme.mx(root.width - 12px - 96px, 48px, root.width);
+            icon: Icons.edit-24;
+            accessible-name: Str.lbl_edit;
+            clicked => { root.edit(); }
+        }
+        IconButton {
+            x: Theme.mx(root.width - 12px - 48px, 48px, root.width);
+            icon: Icons.sort-24;
+            accessible-name: Str.lbl_sort;
+            clicked => { root.sort(); }
+        }
+    }
+
+    if root.item.kind == RowKind.disc-header: Rectangle {
+        Icon {
+            x: Theme.mx(16px, 48px, root.width);
+            y: 8px;
+            width: 48px;
+            height: 40px;
+            source: Icons.album-24;
+            tint: Theme.palette.on-surface;
+            image-fit: contain;
+        }
+        VerticalLayout {
+            x: Theme.mx(16px + 48px + 16px, self.width, root.width);
+            width: root.width - 16px - 48px - 16px - 12px;
+            alignment: center;
+            Txt {
+                text: root.item.number > 0 ? Str.fmt_disc_no(root.item.number) : Str.def_disc;
+                style: Type.label-large-em;
+            }
+            if root.item.extra != "": Txt {
+                text: root.item.extra;
+                style: Type.body-small;
+                color: Theme.text-secondary;
+            }
+        }
+    }
+
+    if root.item.kind == RowKind.divider: Divider {
+        width: 100%;
+    }
+}
+
+/// item_editable_song (playlist editing) and the queue rows: drag handle, swipe to delete.
+export component EditableSongRow inherits Rectangle {
+    in property <ListRow> item;
+    in property <int> index;
+    /// The row is being dragged (elevated look).
+    in property <bool> dragging: false;
+    callback clicked();
+    callback remove();
+    /// Drag via the handle: started, moved (finger delta since the press), released.
+    callback drag-start();
+    callback drag-move(length);
+    callback drag-end();
+    /// A horizontal swipe started (true) / ended (false): the list stops scrolling meanwhile,
+    /// like ItemTouchHelper claiming the gesture.
+    callback swipe-active(bool);
+    height: 72px;
+    background: Theme.palette.error;
+    clip: true;
+    // See MusicRow.
+    cache-rendering-hint: !(item.active && Anim.playing);
+    // Delete affordance revealed by swiping (the colorError background with ic_delete_24).
+    Icon {
+        x: Theme.mx(parent.width - 8px - 56px + 16px, 24px, parent.width);
+        source: Icons.delete-24;
+        tint: Theme.palette.on-error;
+        visible: body.x != 0;
+    }
+    function end-swipe() {
+        if swipe.swiping {
+            swipe.swiping = false;
+            root.swipe-active(false);
+        }
+    }
+    body := Rectangle {
+        width: parent.width;
+        background: root.dragging ? Theme.palette.surface-container-high : Theme.palette.surface;
+        drop-shadow-blur: root.dragging ? 8px : 0px;
+        drop-shadow-color: #0004;
+        StateLayer {
+            pressed: swipe.pressed && abs(body.x) < 4px;
+        }
+        // `mouse-x` is relative to this area, which moves with `body.x`: measure the finger in
+        // window coordinates (absolute position + mouse), a frame that stays put while swiping.
+        swipe := TouchArea {
+            property <bool> swiping;
+            property <length> start-x;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down {
+                    self.start-x = self.absolute-position.x + self.mouse-x;
+                    root.end-swipe();
+                } else if e.kind == PointerEventKind.up {
+                    if abs(body.x) > root.width * 0.4 {
+                        body.x = body.x > 0 ? root.width : -root.width;
+                        root.end-swipe();
+                        root.remove();
+                    } else {
+                        if abs(body.x) < 4px && !self.swiping { root.clicked(); }
+                        body.x = 0;
+                        root.end-swipe();
+                    }
+                } else if e.kind == PointerEventKind.cancel {
+                    // The list took the gesture over (or it was cancelled): settle back.
+                    body.x = 0;
+                    root.end-swipe();
+                }
+            }
+            moved => {
+                let dx = self.absolute-position.x + self.mouse-x - self.start-x;
+                if !self.swiping && abs(dx) > 12px {
+                    self.swiping = true;
+                    root.swipe-active(true);
+                }
+                if self.swiping {
+                    body.x = dx;
+                }
+            }
+        }
+        CoverView {
+            x: Theme.mx(16px, 48px, root.width);
+            y: 12px;
+            cover: root.item.cover;
+            type: MusicType.song;
+            icon-size: 24px;
+            active: root.item.active;
+            selected: root.item.selected;
+            opacity: root.item.dimmed && !root.item.active ? 0.5 : 1;
+        }
+        VerticalLayout {
+            x: Theme.mx(16px + 48px + 16px, self.width, root.width);
+            width: root.width - 80px - 12px - 48px - 12px;
+            alignment: center;
+            Txt {
+                text: Fmt.title(root.item);
+                style: Type.title-medium;
+                color: root.item.active ? Theme.palette.primary : Theme.text-primary;
+                opacity: root.item.dimmed && !root.item.active ? 0.5 : 1;
+            }
+            Txt {
+                text: Fmt.row-info(root.item);
+                style: Type.body-medium;
+                color: Theme.text-secondary;
+                opacity: root.item.dimmed && !root.item.active ? 0.5 : 1;
+            }
+        }
+        handle := Rectangle {
+            x: Theme.mx(root.width - 12px - 48px, 48px, root.width);
+            width: 48px;
+            height: 48px;
+            y: 12px;
+            Icon {
+                source: Icons.handle-24;
+                tint: Theme.palette.on-surface-variant;
+            }
+            // The row follows the drag (its y is the delta), so measure in window coordinates.
+            TouchArea {
+                property <length> start-y;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down {
+                        self.start-y = self.absolute-position.y + self.mouse-y;
+                        root.drag-start();
+                    } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                        root.drag-end();
+                    }
+                }
+                moved => { root.drag-move(self.absolute-position.y + self.mouse-y - self.start-y); }
+            }
+        }
+    }
+}

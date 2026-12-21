@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-th/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">กําลังเล่น</string>
+    <string name="lbl_start_playback">เริ่มเล่น</string>
+    <string name="lng_widget">ดูและควบคุมการเล่นเพลง</string>
+    <string name="lbl_indexer">โหลดเพลง</string>
+    <string name="lbl_indexing">กำลังโหลดเพลง</string>
+    <string name="lng_indexing">กำลังโหลดคลังเพลงของคุณ…</string>
+    <string name="lbl_observing">กำลังเฝ้าสังเกตคลังเพลง</string>
+    <string name="lng_observing">กำลังตรวจสอบการเปลี่ยนแปลงในคลังเพลงของคุณ…</string>
+    <string name="lbl_queue">คิว</string>
+    <string name="lbl_shuffle_shortcut_short">สุ่มเล่น</string>
+    <string name="lbl_shuffle_shortcut_long">สุ่มเล่นทั้งหมด</string>
+    <string name="lbl_copied">คัดลอกแล้ว</string>
+    <string name="lbl_all_songs">เพลงทั้งหมด</string>
+    <string name="lbl_songs">เพลง</string>
+    <string name="lbl_albums">อัลบั้ม</string>
+    <string name="lbl_artists">ศิลปิน</string>
+    <string name="lbl_genres">แนว</string>
+    <string name="lbl_playlists">เพลย์ลิสต์</string>
+    <string name="lbl_more">เพิ่ม</string>
+    <string name="lbl_search">ค้นหา</string>
+</resources>

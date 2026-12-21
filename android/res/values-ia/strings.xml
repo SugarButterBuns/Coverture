@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-ia/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Reproduction in curso</string>
+    <string name="lbl_start_playback">Initiar le reproduction</string>
+    <string name="lng_widget">Vider e controlar le reproduction de musica</string>
+    <string name="def_playback">Necun musica in reproduction</string>
+    <string name="desc_change_repeat">Cambiar modo de repetition</string>
+    <string name="desc_no_cover">Copertura de album</string>
+    <string name="desc_album_cover">Copertura de album pro %s</string>
+    <string name="desc_play_pause">Reproducer o pausar</string>
+    <string name="desc_skip_next">Saltar al canto sequente</string>
+    <string name="desc_skip_prev">Saltar al ultime canto</string>
+    <string name="lbl_indexer">Cargamento del musica</string>
+    <string name="lbl_indexing">Cargante le musica</string>
+    <string name="lng_indexing">Cargante tu bibliotheca de musica…</string>
+    <string name="fmt_indexing">Cargante le bibliotheca de musica… (%1$d/%2$d)</string>
+    <string name="lbl_queue">Cauda</string>
+    <string name="lbl_shuffle_shortcut_short">Aleatori</string>
+    <string name="lbl_copied">Copiate</string>
+    <string name="lbl_all_songs">Tote le cantos</string>
+    <string name="lbl_songs">Cantos</string>
+    <string name="lbl_albums">Albumes</string>
+    <string name="lbl_artists">Artistas</string>
+    <string name="lbl_genres">Generes</string>
+    <string name="lbl_playlists">Listas de reproduction</string>
+    <string name="lbl_search">Cercar</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-pl/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Obecnie odtwarzane</string>
+    <string name="lbl_start_playback">Zacznij odtwarzanie</string>
+    <string name="lng_widget">Podgląd i sterowanie odtwarzanianiem muzyki</string>
+    <string name="def_playback">Utwory nie są odtwarzane</string>
+    <string name="desc_change_repeat">Zmień tryb powtarzania</string>
+    <string name="desc_no_cover">Okładka albumu</string>
+    <string name="desc_album_cover">Okładka albumu %s</string>
+    <string name="desc_play_pause">Odtwórz albo zapauzuj</string>
+    <string name="desc_shuffle">Włącz lub wyłącz odtwarzanie losowe</string>
+    <string name="desc_skip_next">Przejdź do następnego utworu</string>
+    <string name="desc_skip_prev">Przejdź do ostatniego utworu</string>
+    <string name="lbl_indexer">Importowanie utworów</string>
+    <string name="lbl_indexing">Importowanie utworów</string>
+    <string name="lng_indexing">Ładuję bibliotekę muzyczną…</string>
+    <string name="fmt_indexing">Importuję bibliotekę muzyczną… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Monitoruję bibliotekę muzyczną</string>
+    <string name="lng_observing">Monitoruję zmiany w bibliotece muzycznej…</string>
+    <string name="lbl_queue">Kolejka</string>
+    <string name="lbl_shuffle_shortcut_short">Losowo</string>
+    <string name="lbl_shuffle_shortcut_long">Wszystkie losowo</string>
+    <string name="lng_tasker_start">Uruchamia Auxio z użyciem poprzednio zapisanego stanu. Jeśli nie zapisano poprzedniego stanu, wszystkie utwory będą odtwarzane w losowej kolejności. Odtwarzanie rozpocznie się natychmiast.\n\nUWAGA: Zachowaj ostrożność przy korzystaniu z tej opcji. Jeśli ją zamkniesz, a następnie spróbujesz ponownie z niej skorzystać, aplikacja może się zawiesić.</string>
+    <string name="err_no_app">Nie znaleziono odpowiedniej aplikacji</string>
+    <string name="lbl_copied">Skopiowano</string>
+    <string name="err_share_failed">Nie można tego udostępnić</string>
+    <string name="err_share_too_large">Ten plik jest zbyt duży, aby go udostępnić</string>
+    <string name="lbl_all_songs">Wszystkie utwory</string>
+    <string name="lbl_songs">Utwory</string>
+    <string name="lbl_albums">Albumy</string>
+    <string name="lbl_artists">Wykonawcy</string>
+    <string name="lbl_genres">Gatunki</string>
+    <string name="lbl_playlists">Listy odtwarzania</string>
+    <string name="lbl_more">Więcej</string>
+    <string name="lbl_search">Szukaj</string>
+</resources>

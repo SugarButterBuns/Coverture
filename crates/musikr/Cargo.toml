@@ -1,0 +1,23 @@
+[package]
+name = "musikr"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+lofty = "0.26"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+sha2 = "0.10"
+md-5 = "0.10"
+crossbeam-channel = "0.5"
+indexmap = "2"
+serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", default-features = false, features = ["std", "serde"] }
+icu_collator = "2"
+icu_properties = "2"
+icu_locale_core = "2"
+deunicode = "1"
+legacy-sqlite = { path = "../legacy-sqlite" }
+
+[dev-dependencies]
+lofty = "0.26"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    The Material theme attributes the original widget layouts and drawables reference
+    (?attr/colorPrimary, ...). Material Components declared them; the framework-only port
+    declares them itself and sets them in Theme.Auxio.Widget (styles_widget.xml).
+    -->
+    <attr name="colorPrimary" format="color" />
+    <attr name="colorOnPrimary" format="color" />
+    <attr name="colorSurface" format="color" />
+    <attr name="colorSurfaceInverse" format="color" />
+    <attr name="colorOnSurfaceInverse" format="color" />
+    <attr name="colorControlNormal" format="color" />
+</resources>

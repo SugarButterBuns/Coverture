@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 28: draw into the display cutout area in portrait and landscape short edges. -->
+    <style name="Theme.Auxio.V28" parent="Theme.Auxio.V27">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

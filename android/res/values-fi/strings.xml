@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-fi/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Nyt toistetaan</string>
+    <string name="lbl_start_playback">Aloita toisto</string>
+    <string name="lng_widget">Näytä ja hallinnoi musiikin toistoa</string>
+    <string name="def_playback">Musiikkia ei toisteta</string>
+    <string name="desc_change_repeat">Muuta kertaustilaa</string>
+    <string name="desc_no_cover">Albumikansi</string>
+    <string name="desc_album_cover">Albumin %s kansi</string>
+    <string name="desc_play_pause">Toista tai keskeytä</string>
+    <string name="desc_shuffle">Sekoitus päällä/pois</string>
+    <string name="desc_skip_next">Siirry seuraavaan kappaleeseen</string>
+    <string name="desc_skip_prev">Siirry viimeiseen kappaleeseen</string>
+    <string name="lbl_indexer">Musiikki latautuu</string>
+    <string name="lbl_indexing">Ladataan musiikkia</string>
+    <string name="lng_indexing">Ladataan musiikkikirjastoa…</string>
+    <string name="fmt_indexing">Ladataan musiikkikirjastoa… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Tarkkaillaan musiikkikirjastoa</string>
+    <string name="lng_observing">Valvotaa musiikkikirjastoa muutosten varalta…</string>
+    <string name="lbl_queue">Jono</string>
+    <string name="lbl_shuffle_shortcut_short">Sekoita</string>
+    <string name="lbl_shuffle_shortcut_long">Sekoita kaikki</string>
+    <string name="lng_tasker_start">Käynnistää Auxion käyttämällä aiemmin tallennettua tilaa. Jos tallennettua tilaa ei ole saatavilla, kaikki kappaleet sekoitetaan. Toisto alkaa välittömästi.\n\nVaroitus: Ole varovainen tämän palvelun hallinnassa. Jos suljet sen ja yrität sitten käyttää sitä uudelleen, sovellus todennäköisesti kaatuu.</string>
+    <string name="err_no_app">Tähän tehtävään kykenevää sovellusta ei löytynyt</string>
+    <string name="lbl_copied">Kopioitu</string>
+    <string name="err_share_failed">Tätä ei voi jakaa</string>
+    <string name="err_share_too_large">Liian suuri jaettavaksi</string>
+    <string name="lbl_all_songs">Kaikki kappaleet</string>
+    <string name="lbl_songs">Kappaleet</string>
+    <string name="lbl_albums">Albumit</string>
+    <string name="lbl_artists">Esittäjät</string>
+    <string name="lbl_genres">Tyylilajit</string>
+    <string name="lbl_playlists">Soittolistat</string>
+    <string name="lbl_more">Lisää</string>
+    <string name="lbl_search">Etsi</string>
+</resources>

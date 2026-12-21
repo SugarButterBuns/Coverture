@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-ar/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">يتم الآن تشغيل</string>
+    <string name="lbl_start_playback">بدء التشغيل</string>
+    <string name="lng_widget">عرض والتحكم في تشغيل الموسيقى</string>
+    <string name="def_playback">لا يوجد تشغيل الموسيقى</string>
+    <string name="desc_change_repeat">تغيير وضع التكرار</string>
+    <string name="desc_no_cover">غلاف الألبوم</string>
+    <string name="desc_album_cover">غلاف الألبوم لـ %s</string>
+    <string name="desc_play_pause">تشغيل أو إيقاف مؤقت</string>
+    <string name="desc_shuffle">تشغيل العشوائية أو إيقافها</string>
+    <string name="desc_skip_next">الانتقال إلى الأغنية التالية</string>
+    <string name="desc_skip_prev">الانتقال إلى الأغنية الأخيرة</string>
+    <string name="lbl_indexer">جاري تحميل الموسيقى</string>
+    <string name="lbl_indexing">جاري تحميل الموسيقى</string>
+    <string name="lng_indexing">جارِ تحميل مكتبتك الموسيقية…</string>
+    <string name="fmt_indexing">جارٍ تحميل مكتبة الموسيقى الخاصة بك… (%1$d/%2$d)</string>
+    <string name="lbl_observing">مراقبة مكتبة الموسيقى</string>
+    <string name="lng_observing">تتم مراقبة التغييرات في مكتبك الموسيقية…</string>
+    <string name="lbl_queue">طابور</string>
+    <string name="lbl_shuffle_shortcut_short">خلط</string>
+    <string name="lbl_shuffle_shortcut_long">خلط الكل</string>
+    <string name="lng_tasker_start">يبدأ Auxio باستخدام الحالة المحفوظة مسبقًا. إذا لم تتوفر حالة محفوظة، فسيتم خلط جميع الأغاني. سيبدأ التشغيل على الفور. \n\nتحذير: احرص على التحكم في هذه الخدمة، إذا قمت بإغلاقها ثم حاول استخدامها مرة أخرى، فمن المحتمل أن ينهار التطبيق.</string>
+    <string name="err_no_app">لم يتم العثور على تطبيق يمكنه التعامل مع هذه المهمة</string>
+    <string name="lbl_copied">نُسخت</string>
+    <string name="err_share_failed">غير قادر على مشاركة هذا</string>
+    <string name="err_share_too_large">هذا كبير جدًا للمشاركة</string>
+    <string name="lbl_all_songs">كل الأغاني</string>
+    <string name="lbl_songs">أغاني</string>
+    <string name="lbl_albums">الألبومات</string>
+    <string name="lbl_artists">فنانون</string>
+    <string name="lbl_genres">أنواع</string>
+    <string name="lbl_playlists">قوائم تشغيل</string>
+    <string name="lbl_more">المزيد</string>
+    <string name="lbl_search">بحث</string>
+</resources>

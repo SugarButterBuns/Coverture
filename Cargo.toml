@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/dexgen",
+    "crates/apkbuild",
+    "crates/stubs",
+    "crates/smoke",
+    "crates/musikr",
+    "crates/legacy-sqlite",
+    "crates/playback",
+    "crates/core",
+    "crates/android",
+    "crates/android-demo",
+    "crates/system-demo",
+    "crates/app",
+    "crates/resgen",
+]
+default-members = ["crates/app"]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[profile.release]
+# Tuned for size: the arm64 library went from 29.1 MB (opt-level 3, thin LTO, 4 units) to
+# 24.3 MB, 10.2 MB deflated in the APK. "z" saves 2 MB more raw but deflates no smaller and
+# turns off loop vectorization; full LTO at opt-level 3 is 25.7 MB / 11.4 MB deflated.
+# panic stays "unwind": the JNI entry points and the decoder thread catch panics.
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
+strip = "debuginfo"
+
+[profile.dev.package."*"]
+# Audio decoding and image scaling are unusable unoptimized, even in debug builds.
+opt-level = 2
+
+[patch.crates-io]
+# Drops the 2 MB Chinese/Japanese word dictionary; see vendor/parley_engine/COVERTURE-PATCH.md.
+parley_engine = { path = "vendor/parley_engine" }

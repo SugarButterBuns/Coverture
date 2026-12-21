@@ -1,0 +1,11 @@
+[package]
+name = "coverture-stubs"
+version = "0.1.0"
+edition = "2024"
+description = "The DEX stub classes of the Coverture APK (specs for dexgen) and JNI naming helpers"
+
+[lib]
+name = "stubs"
+
+[dependencies]
+dexgen = { path = "../dexgen" }

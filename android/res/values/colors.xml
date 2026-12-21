@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Window/system-bar colors for the framework themes (themes.xml). Day values here, night values
+    in values-night/colors.xml. Taken from the original app's default "Blue" accent scheme
+    (colors_ui.xml: blue_background / blue_primary) and colors_android.xml.
+    -->
+    <color name="window_background">#F8F9FF</color>
+    <color name="accent_primary">#37618E</color>
+
+    <!-- Used on devices when we cannot set dark/light mode on the system bars. -->
+    <color name="chrome_translucent">#80000000</color>
+
+    <!--
+    Used on devices when we can technically use "transparent" system bars, but fully
+    transparent system bars would actually be made translucent by the OS.
+    -->
+    <color name="chrome_transparent_ish">#01ffffff</color>
+</resources>

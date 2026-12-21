@@ -1,0 +1,192 @@
+// Theme, typography and dimensions. Mirrors values/themes.xml, typography.xml, dimens.xml and
+// the accent colour schemes of the original app. Colours are fed from Rust (`Theme.palette`),
+// built from the generated accent tables (src/generated/palettes.rs) or, for the dynamic accent,
+// from the platform's Material You palette.
+
+import "fonts/inter_regular.otf";
+import "fonts/inter_semibold.otf";
+
+/// A Material 3 colour scheme (the subset of roles the UI uses). Set by Rust.
+export struct Palette {
+    primary: color,
+    on-primary: color,
+    primary-container: color,
+    on-primary-container: color,
+    secondary: color,
+    on-secondary: color,
+    secondary-container: color,
+    on-secondary-container: color,
+    tertiary: color,
+    on-tertiary: color,
+    tertiary-container: color,
+    on-tertiary-container: color,
+    error: color,
+    on-error: color,
+    error-container: color,
+    on-error-container: color,
+    surface: color,
+    on-surface: color,
+    surface-variant: color,
+    on-surface-variant: color,
+    outline: color,
+    outline-variant: color,
+    inverse-surface: color,
+    inverse-on-surface: color,
+    inverse-primary: color,
+    surface-dim: color,
+    surface-bright: color,
+    surface-container-lowest: color,
+    surface-container-low: color,
+    surface-container: color,
+    surface-container-high: color,
+    surface-container-highest: color,
+}
+
+/// A text appearance (TextAppearance.Auxio.*).
+export struct TextStyle {
+    size: length,
+    weight: int,
+    // letter spacing (already multiplied by size)
+    spacing: length,
+    line: length,
+}
+
+export global Theme {
+    // Default: the blue light scheme, so previews render sensibly before Rust sets a palette.
+    in property <Palette> palette: {
+        primary: #37618E, on-primary: #FFFFFF, primary-container: #D2E4FF, on-primary-container: #001C37,
+        secondary: #535F70, on-secondary: #FFFFFF, secondary-container: #D7E3F8, on-secondary-container: #101C2B,
+        tertiary: #6B5778, on-tertiary: #FFFFFF, tertiary-container: #F3DAFF, on-tertiary-container: #251431,
+        error: #BA1A1A, on-error: #FFFFFF, error-container: #FFDAD6, on-error-container: #410002,
+        surface: #F8F9FF, on-surface: #191C20, surface-variant: #DFE2EB, on-surface-variant: #43474E,
+        outline: #73777F, outline-variant: #C3C6CF, inverse-surface: #2E3135, inverse-on-surface: #EFF0F7,
+        inverse-primary: #A1C9FD, surface-dim: #D8DAE0, surface-bright: #F8F9FF,
+        surface-container-lowest: #FFFFFF, surface-container-low: #F2F3FA, surface-container: #ECEEF4,
+        surface-container-high: #E7E8EE, surface-container-highest: #E1E2E8,
+    };
+    /// True when the palette is a dark (night) scheme.
+    in property <bool> dark: false;
+    /// "Round mode" setting: rounded covers / UI elements (set_key_round_mode).
+    in property <bool> round-mode: true;
+    /// Right-to-left layout direction (from the platform locale).
+    in property <bool> rtl: false;
+    /// Safe-area insets (system bars, display cutout) fed by the platform.
+    in property <length> inset-top: 0px;
+    in property <length> inset-bottom: 0px;
+    in property <length> inset-left: 0px;
+    in property <length> inset-right: 0px;
+    /// Height of the on-screen keyboard, if shown.
+    in property <length> ime-bottom: 0px;
+    /// Disable animations (e.g. for screenshots or the system "remove animations" setting).
+    in property <bool> reduce-motion: false;
+    /// The window is on screen (Android: between onStart and onStop). Looping animation timers
+    /// stop while it is not.
+    in property <bool> shown: true;
+    /// Counts the times the window came on screen. `changed shown` would miss a hide and show: the
+    /// event loop sleeps in between, and change callbacks only compare values when it runs.
+    in property <int> shown-count: 0;
+
+    // Convenience aliases.
+    out property <color> text-primary: palette.on-surface;
+    out property <color> text-secondary: palette.on-surface-variant;
+    out property <color> ripple: palette.on-surface-variant.transparentize(0.88);
+    out property <duration> anim-short: reduce-motion ? 0ms : 150ms;
+    out property <duration> anim-medium: reduce-motion ? 0ms : 300ms;
+    out property <duration> anim-long: reduce-motion ? 0ms : 450ms;
+    out property <TextHorizontalAlignment> start-align: rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+    out property <TextHorizontalAlignment> end-align: rtl ? TextHorizontalAlignment.left : TextHorizontalAlignment.right;
+
+    // Shape corners (ShapeAppearance.Material3.Corner.*), disabled when round mode is off where
+    // the original does so (covers).
+    out property <length> corner-small: 8px;
+    out property <length> corner-medium: 12px;
+    out property <length> corner-large: 16px;
+    out property <length> corner-xl: 28px;
+    out property <length> cover-corner-small: round-mode ? 12px : 0px;
+    out property <length> cover-corner-large: round-mode ? 16px : 0px;
+    out property <length> cover-corner-xl: round-mode ? 28px : 0px;
+
+    /// Mirror an x position for RTL layouts: `x` of a child of width `w` in a parent of width `pw`.
+    public pure function mx(x: length, w: length, pw: length) -> length {
+        return rtl ? pw - x - w : x;
+    }
+}
+
+/// dimens.xml
+export global Dims {
+    out property <length> spacing-tiny: 4px;
+    out property <length> spacing-small: 8px;
+    out property <length> spacing-mid-medium: 12px;
+    out property <length> spacing-medium: 16px;
+    out property <length> spacing-mid-large: 20px;
+    out property <length> spacing-large: 24px;
+    out property <length> touchable-small: 48px;
+    out property <length> touchable-medium: 56px;
+    out property <length> touchable-large: 64px;
+    out property <length> touchable-huge: 80px;
+    out property <length> fast-scroll-popup: 96px;
+    out property <length> hero-small: 128px;
+    out property <length> hero-medium: 192px;
+    out property <length> hero-large: 256px;
+    out property <length> icon-small: 24px;
+    out property <length> icon-medium: 32px;
+    out property <length> icon-large: 40px;
+    out property <length> icon-huge: 48px;
+    out property <length> toolbar-height: 64px;
+    out property <length> tab-height: 48px;
+    // Playback bar: 48 cover + 2*8 margin, taller when a large system font size needs it.
+    out property <length> bar-height: max(64px, Type.label-large-em.line + Type.body-small.line + 16px);
+    out property <length> bar-progress-height: 4px;
+    out property <length> fab-space: 88px;
+}
+
+/// typography.xml (Inter; "Emphasized" = semibold).
+export global Type {
+    out property <string> family: "Inter";
+    // Android's font size setting: the logical px of each sp size the styles use (since Android
+    // 14 large text grows less than small text). The host sets them; 1:1 by default.
+    in property <float> s11: 11;
+    in property <float> s12: 12;
+    in property <float> s14: 14;
+    in property <float> s16: 16;
+    in property <float> s22: 22;
+    in property <float> s24: 24;
+    in property <float> s28: 28;
+    in property <float> s32: 32;
+    in property <float> s57: 57;
+    // A style of `sp` sp shown at `px`: spacing and line height grow with it, as in TextView.
+    pure function ts(sp: float, px: float, weight: int, spacing: length, line: length) -> TextStyle {
+        return { size: px * 1px, weight: weight, spacing: spacing * px / sp, line: line * px / sp };
+    }
+    out property <TextStyle> display-large: ts(57, s57, 400, -0.928px, 64px);
+    out property <TextStyle> headline-large: ts(32, s32, 400, -0.498px, 40px);
+    out property <TextStyle> headline-medium: ts(28, s28, 400, -0.422px, 36px);
+    out property <TextStyle> headline-small: ts(24, s24, 400, -0.326px, 32px);
+    out property <TextStyle> headline-small-em: ts(24, s24, 600, -0.398px, 32px);
+    out property <TextStyle> title-large: ts(22, s22, 400, -0.4px, 28px);
+    out property <TextStyle> title-large-em: ts(22, s22, 600, -0.466px, 28px);
+    out property <TextStyle> title-medium: ts(16, s16, 400, -0.18px, 24px);
+    out property <TextStyle> title-medium-em: ts(16, s16, 600, -0.228px, 24px);
+    out property <TextStyle> title-small: ts(14, s14, 400, 0px, 20px);
+    out property <TextStyle> title-small-em: ts(14, s14, 600, -0.042px, 20px);
+    out property <TextStyle> label-large: ts(14, s14, 400, 0px, 20px);
+    out property <TextStyle> label-large-em: ts(14, s14, 600, -0.042px, 20px);
+    out property <TextStyle> label-medium: ts(12, s12, 400, 0.072px, 16px);
+    out property <TextStyle> label-medium-em: ts(12, s12, 600, 0.036px, 16px);
+    out property <TextStyle> label-small: ts(11, s11, 400, 0.116px, 16px);
+    out property <TextStyle> body-large: ts(16, s16, 400, -0.18px, 24px);
+    out property <TextStyle> body-medium: ts(14, s14, 400, -0.09px, 20px);
+    out property <TextStyle> body-small: ts(12, s12, 400, 0.01px, 16px);
+}
+
+/// Animation clock of a window: one timer drives every running animation, so that they share one
+/// redraw per tick instead of each requesting its own frames.
+export global Anim {
+    /// Playing-indicator frame (0..29, ic_playing_indicator_24), advanced every 30 ms while playing.
+    in-out property <int> frame: 0;
+    /// Wave seek bar and marquee clock, advanced together with `frame`.
+    /// Wraps at 200 (200 x 0.6 px = 3 wavelengths), keeping the wave's phase continuous.
+    in-out property <int> tick: 0;
+    /// Music is playing: the clock runs while the window is shown.
+    in property <bool> playing: false;
+}

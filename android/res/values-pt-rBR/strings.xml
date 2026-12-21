@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-pt-rBR/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Reproduzindo agora</string>
+    <string name="lbl_start_playback">Iniciar a reprodução</string>
+    <string name="lng_widget">Visualize e controle a reprodução de música</string>
+    <string name="def_playback">Nenhuma música tocando</string>
+    <string name="desc_change_repeat">Alterar o modo de repetição</string>
+    <string name="desc_no_cover">Capa do álbum</string>
+    <string name="desc_album_cover">Capa do álbum para %s</string>
+    <string name="desc_play_pause">Reproduzir ou pausar</string>
+    <string name="desc_shuffle">Ativar ou desativar o modo aleatório</string>
+    <string name="desc_skip_next">Pular para a próxima música</string>
+    <string name="desc_skip_prev">Pular para a música anterior</string>
+    <string name="lbl_indexer">Carregamento de músicas</string>
+    <string name="lbl_indexing">Carregando músicas</string>
+    <string name="lng_indexing">Carregando a sua biblioteca de músicas…</string>
+    <string name="fmt_indexing">Carregando sua biblioteca de músicas… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Monitorando a biblioteca de músicas</string>
+    <string name="lng_observing">Monitorando alterações na sua biblioteca de músicas…</string>
+    <string name="lbl_queue">Fila</string>
+    <string name="lbl_shuffle_shortcut_short">Aleatório</string>
+    <string name="lbl_shuffle_shortcut_long">Reprodução aleatória</string>
+    <string name="lng_tasker_start">Inicia o Auxio usando o estado salvo anteriormente. Se nenhum estado salvo estiver disponível, todas as músicas serão reproduzidas aleatoriamente. \n \nAVISO: Tenha cuidado ao controlar este serviço. Se você fechá-lo e então tentar usá-lo novamente, a execução do aplicativo pode ser interrompida.</string>
+    <string name="err_no_app">Nenhum aplicativo encontrado que possa lidar com esta tarefa</string>
+    <string name="lbl_copied">Copiado</string>
+    <string name="err_share_failed">Não foi possível compartilhar isto</string>
+    <string name="err_share_too_large">Arquivo muito grande para compartilhar</string>
+    <string name="lbl_all_songs">Todas as músicas</string>
+    <string name="lbl_songs">Músicas</string>
+    <string name="lbl_albums">Álbuns</string>
+    <string name="lbl_artists">Artistas</string>
+    <string name="lbl_genres">Gêneros</string>
+    <string name="lbl_playlists">Playlists</string>
+    <string name="lbl_more">Mais</string>
+    <string name="lbl_search">Pesquisar</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-ro/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">În curs de redare</string>
+    <string name="lng_widget">Vizualizează și controlează redarea muzicii</string>
+    <string name="def_playback">Nicio melodie redată</string>
+    <string name="desc_no_cover">Copertă album</string>
+    <string name="desc_album_cover">Copertă album pentru %s</string>
+    <string name="desc_play_pause">Start sau pauză</string>
+    <string name="desc_shuffle">Activează sau dezactivează redarea aleatorie</string>
+    <string name="lbl_indexer">Se încarcă muzica</string>
+    <string name="lbl_indexing">Muzica se încarcă</string>
+    <string name="lng_indexing">Se încarcă biblioteca muzicală…</string>
+    <string name="lbl_observing">Se monitorizează librăria muzicală</string>
+    <string name="lng_observing">Monitorizarea bibliotecii muzicale pentru modificări…</string>
+    <string name="lbl_queue">Coada de redare</string>
+    <string name="lbl_shuffle_shortcut_short">Aleator</string>
+    <string name="lbl_shuffle_shortcut_long">Amestecă-le pe toate</string>
+    <string name="err_no_app">N-a fost găsită nicio aplicație care poate face asta</string>
+    <string name="lbl_copied">Copiat</string>
+    <string name="lbl_all_songs">Toate melodiile</string>
+    <string name="lbl_songs">Melodii</string>
+    <string name="lbl_albums">Albume</string>
+    <string name="lbl_artists">Artiști</string>
+    <string name="lbl_genres">Genuri</string>
+    <string name="lbl_playlists">Liste de redare</string>
+    <string name="lbl_search">Căutare</string>
+</resources>

@@ -1,0 +1,20 @@
+[package]
+name = "playback"
+version = "0.1.0"
+edition = "2024"
+description = "Coverture audio engine and playback state (port of Auxio's playback layer)"
+
+[dependencies]
+# Pure-Rust demuxers/decoders. No C/C++ build scripts.
+symphonia = { version = "0.6.1", default-features = false, features = ["all", "opt-simd"] }
+log = "0.4"
+
+[features]
+default = []
+# Desktop output sink (`DesktopSink`): WASAPI on Windows, written directly against the OS API
+# (no extra crates). The feature has no effect on other targets.
+desktop = []
+
+[[example]]
+name = "play"
+required-features = ["desktop"]

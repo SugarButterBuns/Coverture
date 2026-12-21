@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-sr/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_indexer">Музика се учитава</string>
+    <string name="lbl_indexing">Учитавање музике</string>
+    <string name="lbl_observing">Праћење музичке библиотеке</string>
+    <string name="lbl_all_songs">Све песме</string>
+    <string name="lbl_songs">Песме</string>
+    <string name="lbl_albums">Албуми</string>
+</resources>

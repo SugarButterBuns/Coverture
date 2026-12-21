@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default widget size (xml/widget_info.xml), from the original values/dimens.xml -->
+    <dimen name="widget_def_width">180dp</dimen>
+    <dimen name="widget_def_height">100dp</dimen>
+
+    <!-- Used by the widget layouts / drawables (original values/dimens.xml). -->
+    <dimen name="spacing_small">8dp</dimen>
+    <dimen name="spacing_mid_medium">12dp</dimen>
+    <dimen name="spacing_medium">16dp</dimen>
+    <dimen name="size_touchable_small">48dp</dimen>
+    <dimen name="m3_shape_corners_large">16dp</dimen>
+    <dimen name="m3_shape_corners_full">128dp</dimen>
+</resources>

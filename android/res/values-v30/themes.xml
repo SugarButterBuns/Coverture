@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    API 30: "always" lets the window extend into cutouts on every edge (what edge-to-edge
+    enforcement on API 35+ does anyway); the app handles the cutout insets itself.
+    -->
+    <style name="Theme.Auxio.V30" parent="Theme.Auxio.V29">
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>

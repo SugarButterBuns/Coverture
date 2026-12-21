@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-bg/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Сега се изпълнява</string>
+    <string name="lbl_start_playback">Стартирай възпроизвеждане</string>
+    <string name="lng_widget">Преглед и контрол на възпроизвеждането на музика</string>
+    <string name="def_playback">Няма музика за възпроизвеждане</string>
+    <string name="desc_change_repeat">Промени режима на повторение</string>
+    <string name="desc_no_cover">Обложка на албум</string>
+    <string name="desc_album_cover">Обложка на албум за %s</string>
+    <string name="desc_play_pause">Изпълни или пауза</string>
+    <string name="desc_shuffle">Включи или изключи разбъркване</string>
+    <string name="desc_skip_next">Премини към следваща песен</string>
+    <string name="desc_skip_prev">Премини към последна песен</string>
+    <string name="lbl_indexer">Музиката се зарежда</string>
+    <string name="lbl_indexing">Зареждане на музика</string>
+    <string name="lng_indexing">Вашата музикална библиотека се зарежда…</string>
+    <string name="fmt_indexing">Вашата музикална библиотека се зарежда… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Наблюдение на музикална библиотека</string>
+    <string name="lng_observing">Наблюдение на вашата музикална библиотека за промени…</string>
+    <string name="lbl_queue">Опашка</string>
+    <string name="lbl_shuffle_shortcut_short">Разбъркай</string>
+    <string name="lbl_shuffle_shortcut_long">Разбъркай всички</string>
+    <string name="lng_tasker_start">Стартирай Auxio, използвайки предварително запазеното състояние. Ако няма налично запазено състояние, всички песни ще бъдат разбъркани. Възпроизвеждането ще започне веднага. \n \nПРЕДУПРЕЖДЕНИЕ: Бъдете внимателни, когато контролирате тази услуга, ако я затворите и след това опитате да я използвате отново, вероятно ще сринете приложението.</string>
+    <string name="err_no_app">Няма намерено приложение, което да може да се справи с тази задача</string>
+    <string name="lbl_copied">Копирано</string>
+    <string name="err_share_failed">Не може да се сподели това</string>
+    <string name="err_share_too_large">Това е твърде голямо за споделяне</string>
+    <string name="lbl_all_songs">Всички песни</string>
+    <string name="lbl_songs">Песни</string>
+    <string name="lbl_albums">Албуми</string>
+    <string name="lbl_artists">Изпълнители</string>
+    <string name="lbl_genres">Жанрове</string>
+    <string name="lbl_playlists">Плейлисти</string>
+    <string name="lbl_more">Още</string>
+    <string name="lbl_search">Търсене</string>
+</resources>

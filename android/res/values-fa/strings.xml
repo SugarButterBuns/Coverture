@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-fa/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">د‌ر حال پخش</string>
+    <string name="lbl_start_playback">شروع پخش</string>
+    <string name="lng_widget">دیدن و پایش پخش موسیقی</string>
+    <string name="def_playback">هیچ موسیقی در حال پخش نیست</string>
+    <string name="desc_change_repeat">تغییر حالت تکرار</string>
+    <string name="desc_no_cover">جلد آلبوم</string>
+    <string name="desc_album_cover">جلد آلبوم برای %s</string>
+    <string name="desc_play_pause">پخش یا توقف</string>
+    <string name="desc_shuffle">روشن یا خاموش کردن بر</string>
+    <string name="desc_skip_next">رد کردن به آهنگ بعدی</string>
+    <string name="desc_skip_prev">رد کردن به آخرین آهنگ</string>
+    <string name="lbl_indexer">بارگیری موسیقی</string>
+    <string name="lbl_indexing">آماده‌‎سازی موسیقی</string>
+    <string name="lng_indexing">در حال بارگیری کتابخانه موسیقی شما…</string>
+    <string name="fmt_indexing">در حال بارگیری کتابخانه موسیقی شما... (%1$d/%2$d)</string>
+    <string name="lbl_observing">در حال نظارت بر کتابخانه موسیقی</string>
+    <string name="lng_observing">‌در حال نظارت کتابخانه موسیقی شما برای تغییرات…</string>
+    <string name="lbl_queue">صف</string>
+    <string name="lbl_shuffle_shortcut_short">بر زدن</string>
+    <string name="lbl_shuffle_shortcut_long">بر زدن همه</string>
+    <string name="lng_tasker_start">Auxio را با استفاده از وضعیت ذخیره شده قبلی شروع می‌کند. اگر هیچ وضعیت ذخیره شده‌ای در دسترس نباشد، همه آهنگ‌ها به صورت تصادفی پخش می‌شوند. پخش بلافاصله شروع می‌شود.\n\nهشدار: در کنترل این سرویس مراقب باشید، اگر آن را ببندید و دوباره سعی کنید از آن استفاده کنید، احتمالاً برنامه از کار می‌افتد.</string>
+    <string name="err_no_app">هیچ برنامه‌ای برای رسیدگی به این وظیفه پیدا نشد</string>
+    <string name="lbl_copied">ذخیره شد</string>
+    <string name="lbl_all_songs">همه آهنگ‌ها</string>
+    <string name="lbl_songs">آهنگ‌‎ها</string>
+    <string name="lbl_albums">آلبوم‌ها</string>
+    <string name="lbl_artists">هنرمندان</string>
+    <string name="lbl_genres">انواع</string>
+    <string name="lbl_playlists">فهرست‌های پخش</string>
+    <string name="lbl_more">بیشتر</string>
+    <string name="lbl_search">جست و جو</string>
+</resources>

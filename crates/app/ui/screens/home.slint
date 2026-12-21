@@ -1,0 +1,273 @@
+// home/HomeFragment + fragment_home_list (one MusicList per tab), indexing indicator,
+// empty states, selection toolbar.
+
+import { Theme, Type, Dims } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Shapes } from "shapes.slint";
+import { Str } from "generated/strings.slint";
+import { Txt, Para, Icon, IconButton, Button, ButtonStyle, Card, CircularProgress, StateLayer } from "../components/basics.slint";
+import { Toolbar, SelectionToolbar, Tabs } from "../components/chrome.slint";
+import { MusicList } from "../components/listview.slint";
+import { CookieIcon } from "../components/cover.slint";
+import { HomeState, HomeTabKind, ListId, Selection, ListRow, Nav } from "../contract.slint";
+
+/// A small anchored overflow menu (PopupMenu of the toolbar).
+export struct PopupEntry { id: string, label: string }
+
+export component PopupMenuView inherits Rectangle {
+    in property <[PopupEntry]> entries;
+    callback chosen(string);
+    width: 200px;
+    height: lay.preferred-height;
+    border-radius: 4px;
+    background: Theme.palette.surface-container;
+    drop-shadow-blur: 8px;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-color: #00000040;
+    lay := VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        for e in root.entries: Rectangle {
+            height: 48px;
+            Txt {
+                x: 12px;
+                width: parent.width - 24px;
+                text: e.label;
+                style: Type.body-large;
+            }
+            StateLayer { pressed: ta.pressed; hovered: ta.has-hover; }
+            ta := TouchArea { clicked => { root.chosen(e.id); } }
+        }
+    }
+}
+
+component HomeTabPage inherits Rectangle {
+    in property <HomeTabKind> kind;
+    in property <[ListRow]> rows;
+    in property <int> columns;
+    in property <length> bottom-padding;
+    in-out property <length> scroll-y;
+    property <ListId> list: kind == HomeTabKind.songs ? ListId.home-songs
+        : kind == HomeTabKind.albums ? ListId.home-albums
+        : kind == HomeTabKind.artists ? ListId.home-artists
+        : kind == HomeTabKind.genres ? ListId.home-genres : ListId.home-playlists;
+    if root.rows.length > 0: MusicList {
+        rows: root.rows;
+        columns: root.columns;
+        bottom-padding: root.bottom-padding;
+        scroll-y <=> root.scroll-y;
+        popup-text(i) => { return HomeState.popup-text(root.list, i); }
+        clicked(id) => { HomeState.item-clicked(root.list, id); }
+        long-pressed(id) => { HomeState.item-long-pressed(root.list, id); }
+        menu(id) => { HomeState.item-menu(root.list, id); }
+    }
+    // home_no_music: cookie icon, message, action button.
+    if root.rows.length == 0 && HomeState.indexing.state != 1: VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        padding: 16px;
+        HorizontalLayout {
+            alignment: center;
+            CookieIcon {
+                shape: Shapes.cookie-6;
+                icon: root.kind == HomeTabKind.songs ? Icons.song-48 : root.kind == HomeTabKind.albums ? Icons.album-48
+                    : root.kind == HomeTabKind.artists ? Icons.artist-48 : root.kind == HomeTabKind.genres ? Icons.genre-48 : Icons.playlist-48;
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            Para {
+                width: 256px;
+                horizontal-alignment: center;
+                style: Type.body-large;
+                text: root.kind == HomeTabKind.songs ? Str.lng_empty_songs : root.kind == HomeTabKind.albums ? Str.lng_empty_albums
+                    : root.kind == HomeTabKind.artists ? Str.lng_empty_artists : root.kind == HomeTabKind.genres ? Str.lng_empty_genres : Str.lng_empty_playlists;
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            Button {
+                text: root.kind == HomeTabKind.playlists && !HomeState.no-music ? Str.lbl_new_playlist : Str.set_locations;
+                clicked => {
+                    if root.kind == HomeTabKind.playlists && !HomeState.no-music {
+                        HomeState.new-playlist();
+                    } else {
+                        HomeState.set-locations();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component HomeScreen inherits Rectangle {
+    in property <length> bottom-padding: 0px;
+    in property <int> columns: 1;
+    out property <bool> overflow-open: Nav.overflow-open;
+    background: Theme.palette.surface;
+    property <[HomeTabKind]> tabs: HomeState.tabs;
+    property <bool> show-tabs: tabs.length > 1;
+    property <bool> selecting: Selection.count > 0;
+    // Per-tab scroll positions (kept when switching tabs).
+    property <length> scroll-songs;
+    property <length> scroll-albums;
+    property <length> scroll-artists;
+    property <length> scroll-genres;
+    property <length> scroll-playlists;
+    property <HomeTabKind> current-kind: tabs.length > 0 ? tabs[clamp(HomeState.current-tab, 0, tabs.length - 1)] : HomeTabKind.songs;
+    property <bool> lifted: (current-kind == HomeTabKind.songs ? scroll-songs : current-kind == HomeTabKind.albums ? scroll-albums
+        : current-kind == HomeTabKind.artists ? scroll-artists : current-kind == HomeTabKind.genres ? scroll-genres : scroll-playlists) < 0px;
+
+    appbar := Rectangle {
+        y: 0;
+        cache-rendering-hint: true;
+        height: Theme.inset-top + Dims.toolbar-height + (root.show-tabs ? Dims.tab-height : 0px);
+        // Lifted app bar (colorSurfaceContainer when content scrolls under it).
+        background: root.lifted ? Theme.palette.surface-container : Theme.palette.surface;
+        animate background { duration: Theme.anim-short; }
+        z: 2;
+        if !root.selecting: Rectangle {
+            y: Theme.inset-top;
+            height: Dims.toolbar-height;
+            Toolbar {
+                title: "";
+                actions: [
+                    { id: "search", icon: Icons.search-24, label: Str.lbl_search },
+                    { id: "sort", icon: Icons.sort-24, label: Str.lbl_sort },
+                ];
+                has-overflow: true;
+                action(id) => {
+                    if id == "search" { HomeState.search(); } else { HomeState.sort(); }
+                }
+                overflow => { Nav.overflow-open = true; }
+            }
+            // Title with the Coverture logo before it (AuxioToolbar.setTitleIcon).
+            HorizontalLayout {
+                x: Theme.mx(16px, self.width, root.width);
+                width: self.preferred-width;
+                spacing: 8px;
+                Image {
+                    source: Icons.coverture-logo;
+                    width: 36px;
+                    height: 36px;
+                    y: (parent.height - self.height) / 2;
+                }
+                Txt {
+                    text: Str.info_app_name;
+                    style: Type.title-large-em;
+                    color: Theme.palette.on-surface;
+                }
+            }
+        }
+        if root.selecting: SelectionToolbar {
+            y: Theme.inset-top;
+            count: Selection.count;
+            nav-clicked => { Selection.clear(); }
+            action(id) => {
+                if id == "play_next" { Selection.play-next(); } else { Selection.add-to-playlist(); }
+            }
+            overflow => { Selection.action("menu"); }
+        }
+        if root.show-tabs: Tabs {
+            y: Theme.inset-top + Dims.toolbar-height;
+            width: root.width;
+            current: HomeState.current-tab;
+            count: root.tabs.length;
+            labels: [
+                root.tabs.length > 0 ? root.tab-label(root.tabs[0]) : "",
+                root.tabs.length > 1 ? root.tab-label(root.tabs[1]) : "",
+                root.tabs.length > 2 ? root.tab-label(root.tabs[2]) : "",
+                root.tabs.length > 3 ? root.tab-label(root.tabs[3]) : "",
+                root.tabs.length > 4 ? root.tab-label(root.tabs[4]) : "",
+            ];
+            selected(i) => {
+                HomeState.current-tab = i;
+                HomeState.tab-selected(i);
+            }
+        }
+    }
+    pure function tab-label(k: HomeTabKind) -> string {
+        return k == HomeTabKind.songs ? Str.lbl_songs : k == HomeTabKind.albums ? Str.lbl_albums
+            : k == HomeTabKind.artists ? Str.lbl_artists : k == HomeTabKind.genres ? Str.lbl_genres : Str.lbl_playlists;
+    }
+
+    content := Rectangle {
+        y: appbar.height;
+        height: root.height - appbar.height;
+        clip: true;
+        // Tab pager: horizontal swipes switch tabs (ViewPager2).
+        pager := SwipeGestureHandler {
+            handle-swipe-left: HomeState.current-tab < root.tabs.length - 1;
+            handle-swipe-right: HomeState.current-tab > 0;
+            swiped => {
+                if self.current-position.x < self.pressed-position.x {
+                    HomeState.current-tab += 1;
+                } else {
+                    HomeState.current-tab -= 1;
+                }
+                HomeState.tab-selected(HomeState.current-tab);
+            }
+            property <length> drag: self.swiping ? self.current-position.x - self.pressed-position.x : 0px;
+            for k[i] in root.tabs: HomeTabPage {
+                x: (i - HomeState.current-tab) * root.width + pager.drag;
+                // Follow the finger directly; only the settle (release, tab click) animates.
+                animate x { duration: pager.swiping ? 0ms : Theme.anim-medium; easing: ease-out; }
+                visible: abs(i - HomeState.current-tab) <= 1;
+                kind: k;
+                columns: root.columns;
+                bottom-padding: root.bottom-padding;
+                rows: k == HomeTabKind.songs ? HomeState.songs : k == HomeTabKind.albums ? HomeState.albums
+                    : k == HomeTabKind.artists ? HomeState.artists : k == HomeTabKind.genres ? HomeState.genres : HomeState.playlists;
+                scroll-y: k == HomeTabKind.songs ? root.scroll-songs : k == HomeTabKind.albums ? root.scroll-albums
+                    : k == HomeTabKind.artists ? root.scroll-artists : k == HomeTabKind.genres ? root.scroll-genres : root.scroll-playlists;
+                changed scroll-y => {
+                    if k == HomeTabKind.songs { root.scroll-songs = self.scroll-y; }
+                    else if k == HomeTabKind.albums { root.scroll-albums = self.scroll-y; }
+                    else if k == HomeTabKind.artists { root.scroll-artists = self.scroll-y; }
+                    else if k == HomeTabKind.genres { root.scroll-genres = self.scroll-y; }
+                    else { root.scroll-playlists = self.scroll-y; }
+                }
+            }
+        }
+        // home_indexing_container: card with progress or error icon (top-start).
+        if HomeState.indexing.state != 0: Card {
+            x: Theme.mx(16px, self.width, root.width);
+            y: 16px;
+            width: 56px;
+            height: 56px;
+            filled: true;
+            border-radius: 16px;
+            if HomeState.indexing.state == 1: CircularProgress {
+                progress: HomeState.indexing.total > 0 ? HomeState.indexing.current / HomeState.indexing.total : -1;
+            }
+            if HomeState.indexing.state == 2: Icon {
+                source: Icons.feature-request-24;
+                tint: Theme.palette.error;
+            }
+            TouchArea {
+                clicked => {
+                    if HomeState.indexing.state == 2 { HomeState.show-error-details(); }
+                }
+            }
+        }
+    }
+
+    // Toolbar overflow (settings, about)
+    overflow := Rectangle {
+        visible: Nav.overflow-open;
+        z: 10;
+        TouchArea { clicked => { Nav.overflow-open = false; } }
+        PopupMenuView {
+            x: Theme.rtl ? 8px : root.width - self.width - 8px;
+            y: Theme.inset-top + 8px;
+            entries: [
+                { id: "settings", label: Str.set_root_title },
+                { id: "about", label: Str.lbl_about },
+            ];
+            chosen(id) => {
+                Nav.overflow-open = false;
+                if id == "settings" { HomeState.open-settings(); } else { HomeState.open-about(); }
+            }
+        }
+    }
+}

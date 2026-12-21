@@ -1,0 +1,197 @@
+// A scrollbar-less virtualized list (the Slint compiler virtualizes a `for` directly inside any
+// component named `ListView` that has content-*/visible-* length properties), plus the
+// fast scroller of list/recycler/FastScrollRecyclerView.kt and the music list built on both.
+
+import { Theme, Type, Dims } from "../theme.slint";
+import { Shapes } from "shapes.slint";
+import { MusicRow } from "rows.slint";
+import { ListRow, RowKind } from "../contract.slint";
+
+export component ListView inherits Flickable {
+    out property <length> visible-width: self.width;
+    out property <length> visible-height: self.height;
+    @children
+}
+
+/// Fast scroller thumb + soft-burst popup. Bind `content-y`/`content-height` to a ListView.
+export component FastScroller inherits Rectangle {
+    in-out property <length> content-y;
+    in property <length> content-height;
+    in property <length> visible-height;
+    in property <int> row-count;
+    in property <length> bottom-inset: 0px;
+    pure callback popup-text(int) -> string;
+    out property <bool> dragging: ta.pressed;
+    property <length> scroll-range: max(1px, content-height - visible-height);
+    property <bool> scrollable: content-height > visible-height + 1px && row-count > 0;
+    property <length> track-h: root.height - root.bottom-inset - 48px - 8px;
+    property <float> frac: clamp(-content-y / scroll-range, 0, 1);
+    property <length> thumb-y: 4px + track-h * frac;
+    property <int> popup-index: min(row-count - 1, floor(frac * row-count));
+    // Visible while scrolling/dragging, hides ~1.5 s after the last scroll.
+    property <length> last-y: content-y;
+    property <bool> shown: false;
+    changed content-y => {
+        root.shown = true;
+        hide-timer.running = false;
+        hide-timer.running = true;
+    }
+    hide-timer := Timer {
+        interval: 1500ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if !ta.pressed { root.shown = false; }
+        }
+    }
+    thumb := Rectangle {
+        visible: root.scrollable;
+        x: Theme.rtl ? 0px : root.width - self.width;
+        y: root.thumb-y;
+        width: 16px;
+        height: 48px;
+        opacity: root.shown || ta.pressed ? 1 : 0;
+        animate opacity { duration: Theme.anim-short; }
+        Rectangle {
+            x: Theme.rtl ? 4px : parent.width - 8px;
+            width: 4px;
+            height: 48px;
+            border-radius: 2px;
+            background: Theme.palette.secondary;
+        }
+        // The thumb (and this area) follows the drag, so the finger is measured in window
+        // coordinates (absolute position + mouse), which don't move with it.
+        // Only while shown (like the original, whose hidden thumb slides off-screen): hidden, the
+        // strip would swallow taps on the menu button of the row beside it.
+        ta := TouchArea {
+            enabled: root.shown || self.pressed;
+            width: 48px;
+            x: Theme.rtl ? 0px : parent.width - self.width;
+            property <length> start-y;
+            property <length> start-finger;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down {
+                    self.start-y = root.thumb-y;
+                    self.start-finger = self.absolute-position.y + self.mouse-y;
+                    root.shown = true;
+                }
+                if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                    hide-timer.running = true;
+                }
+            }
+            moved => {
+                let dy = self.absolute-position.y + self.mouse-y - self.start-finger;
+                let ny = clamp(self.start-y + dy - 4px, 0px, root.track-h);
+                root.content-y = -(ny / root.track-h) * root.scroll-range;
+            }
+        }
+    }
+    // Soft burst popup with the section text (size_fast_scroll_popup, colorSecondary).
+    popup := Rectangle {
+        visible: ta.pressed && root.scrollable;
+        width: Dims.fast-scroll-popup;
+        height: Dims.fast-scroll-popup;
+        x: Theme.rtl ? 16px + 8px : root.width - 16px - 8px - self.width;
+        y: clamp(root.thumb-y + 24px - self.height / 2, 0px, root.height - self.height);
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 100;
+            viewbox-height: 100;
+            commands: Shapes.soft-burst;
+            fill: Theme.palette.secondary;
+        }
+        Text {
+            text: root.popup-index >= 0 ? root.popup-text(root.popup-index) : "";
+            font-size: self.text.character-count > 2 ? 22px : 32px;
+            font-weight: 600;
+            color: Theme.palette.on-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// A fast-scrolling music list (FastScrollRecyclerView + the list adapters).
+/// `columns` > 1 lays flat lists (no headers) out as a grid, like the w640dp/sw840dp-land span
+/// counts of Widget.Auxio.RecyclerView.Grid.
+export component MusicList inherits Rectangle {
+    in property <[ListRow]> rows;
+    in property <int> columns: 1;
+    /// Extra space below the last row (FAB / playback bar room).
+    in property <length> bottom-padding: 0px;
+    /// Extra space above the first row (collapsing headers drawn over the list).
+    in property <length> top-padding: 0px;
+    in property <bool> show-menu: true;
+    in property <bool> fast-scroll: true;
+    pure callback popup-text(int) -> string;
+    callback clicked(int /* row id */);
+    callback long-pressed(int);
+    callback menu(int);
+    callback sort(int);
+    callback edit();
+    in-out property <length> scroll-y;
+    out property <bool> scrolled: -scroll-y > 0px;
+
+    if root.columns <= 1: Rectangle {
+        lv := ListView {
+            content-y <=> root.scroll-y;
+            for row[i] in root.rows: VerticalLayout {
+                if i == 0: Rectangle { height: root.top-padding; }
+                MusicRow {
+                    item: row;
+                    show-menu: root.show-menu;
+                    clicked => { root.clicked(row.id); }
+                    long-pressed => { root.long-pressed(row.id); }
+                    menu => { root.menu(row.id); }
+                    sort => { root.sort(row.id); }
+                    edit => { root.edit(); }
+                }
+                if i == root.rows.length - 1: Rectangle { height: root.bottom-padding; }
+            }
+        }
+        FastScroller {
+            visible: root.fast-scroll;
+            content-y <=> lv.content-y;
+            content-height: lv.content-height;
+            visible-height: lv.visible-height;
+            row-count: root.rows.length;
+            bottom-inset: root.bottom-padding;
+            popup-text(i) => { return root.popup-text(i); }
+        }
+    }
+    if root.columns > 1: Rectangle {
+        glv := ListView {
+            content-y <=> root.scroll-y;
+            for line[li] in ceil(root.rows.length / root.columns): VerticalLayout {
+                if li == 0: Rectangle { height: root.top-padding; }
+                HorizontalLayout {
+                    for c in root.columns: Rectangle {
+                        property <int> idx: li * root.columns + c;
+                        horizontal-stretch: 1;
+                        height: inner.height;
+                        inner := MusicRow {
+                            visible: parent.idx < root.rows.length;
+                            width: parent.width;
+                            item: parent.idx < root.rows.length ? root.rows[parent.idx] : root.rows[0];
+                            show-menu: root.show-menu;
+                            clicked => { root.clicked(self.item.id); }
+                            long-pressed => { root.long-pressed(self.item.id); }
+                            menu => { root.menu(self.item.id); }
+                        }
+                    }
+                }
+                if li == ceil(root.rows.length / root.columns) - 1: Rectangle { height: root.bottom-padding; }
+            }
+        }
+        FastScroller {
+            visible: root.fast-scroll;
+            content-y <=> glv.content-y;
+            content-height: glv.content-height;
+            visible-height: glv.visible-height;
+            row-count: root.rows.length;
+            bottom-inset: root.bottom-padding;
+            popup-text(i) => { return root.popup-text(i); }
+        }
+    }
+}

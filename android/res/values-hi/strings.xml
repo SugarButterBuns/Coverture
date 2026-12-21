@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-hi/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">अब खेल रहे हैं</string>
+    <string name="lbl_start_playback">प्लेबैक शुरू करें</string>
+    <string name="lng_widget">संगीत प्लेबैक देखें और नियंत्रित करें</string>
+    <string name="def_playback">कोई संगीत नहीं बज रहा</string>
+    <string name="desc_change_repeat">रिपीट मोड बदलें</string>
+    <string name="desc_no_cover">एल्बम कवर</string>
+    <string name="desc_album_cover">%s के लिए एल्बम कवर</string>
+    <string name="desc_play_pause">चलाएं/रोकें</string>
+    <string name="desc_shuffle">शफ़ल चालू या बंद करें</string>
+    <string name="desc_skip_next">अगले गाने पर जाएं</string>
+    <string name="desc_skip_prev">अंतिम गीत पर जाएँ</string>
+    <string name="lbl_indexer">गाने लोड हो रहे है</string>
+    <string name="lbl_indexing">गाने लोड हो रहे है</string>
+    <string name="lng_indexing">आपकी संगीत लाइब्रेरी लोड कर रहे हैं…</string>
+    <string name="fmt_indexing">आपकी संगीत लाइब्रेरी लोड कर रहे हैं… (%1$d/%2$d)</string>
+    <string name="lbl_observing">संगीत लाइब्रेरी की निगरानी</string>
+    <string name="lng_observing">परिवर्तनों के लिए आपकी संगीत लाइब्रेरी की निगरानी…</string>
+    <string name="lbl_queue">पंक्ति</string>
+    <string name="lbl_shuffle_shortcut_short">शफल करें</string>
+    <string name="lbl_shuffle_shortcut_long">सभी शफल करें</string>
+    <string name="lng_tasker_start">पहले से सहेजे गए स्टेट का उपयोग करके Auxio को शुरू करता है। यदि कोई सहेजा हुआ स्टेट उपलब्ध नहीं है, तो सभी गाने शफल पर चलेंगे और प्लेबैक तुरंत शुरू हो जाएगा। \n \nचेतावनी: इस सेवा को नियंत्रित करते समय सावधान रहें, यदि आप इसे बंद करके फिर से उपयोग करने का प्रयास करते हैं, तो संभवतः ऐप क्रैश हो जाएगा।</string>
+    <string name="err_no_app">कोई ऐप नहीं मिला जो इस कार्य को संभाल सके</string>
+    <string name="lbl_copied">कापी किया गया</string>
+    <string name="lbl_all_songs">सभी गीत</string>
+    <string name="lbl_songs">गीत</string>
+    <string name="lbl_albums">एल्बम</string>
+    <string name="lbl_artists">कलाकार</string>
+    <string name="lbl_genres">शैलियां</string>
+    <string name="lbl_playlists">प्लेलिस्टें</string>
+    <string name="lbl_search">खोजें</string>
+</resources>

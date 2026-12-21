@@ -1,0 +1,18 @@
+[package]
+name = "coverture-android-demo"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "On-device test app for coverture-android (Slint backend, AudioTrack sink, MediaCodec fallback)"
+
+# Build: cargo run -p apkbuild -- build --crate coverture-android-demo --abi x86_64
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+coverture-android = { path = "../android" }
+playback = { path = "../playback" }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2"] }
+ndk-sys = { version = "0.6", features = ["media"] }
+libc = "0.2"
+log = "0.4"

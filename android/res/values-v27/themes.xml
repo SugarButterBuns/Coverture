@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    API 27: the navigation bar can have dark icons (windowLightNavigationBar), so it can be
+    (almost) transparent too. "Transparent-ish" because a fully transparent bar is still made
+    translucent by the OS on these versions.
+    -->
+    <style name="Theme.Auxio.V27" parent="Theme.Auxio.V24">
+        <item name="android:navigationBarColor">@color/chrome_transparent_ish</item>
+        <item name="android:navigationBarDividerColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
+    </style>
+</resources>

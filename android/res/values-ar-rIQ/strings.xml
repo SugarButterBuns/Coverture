@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-ar-rIQ/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">يتم التشغيل الان</string>
+    <string name="lbl_start_playback">بدء التشغيل</string>
+    <string name="lng_widget">عرض وتحكم بشتغيل الموسيقى</string>
+    <string name="def_playback">لا يعمل موسيقى</string>
+    <string name="desc_change_repeat">تغيير وضع التكرار</string>
+    <string name="desc_no_cover">غلاف الالبوم</string>
+    <string name="desc_album_cover">غلاف الالبوم لـ %s</string>
+    <string name="desc_play_pause">تشغيل او ايقاف مؤقت</string>
+    <string name="desc_shuffle">تشغيل او اطفاء الخلط</string>
+    <string name="desc_skip_next">تخطي للأغنية التالية</string>
+    <string name="desc_skip_prev">تخطي للاغنية الاخيرة</string>
+    <string name="lbl_indexer">تحميل الموسيقى</string>
+    <string name="lbl_indexing">تحميل الموسيقى</string>
+    <string name="lng_indexing">يتم تحمل مكتبتك الموسيقية …</string>
+    <string name="lbl_observing">مراقبة مكتبة الموسيقة</string>
+    <string name="lng_observing">مراقبة تغييرات في مكتبتك الموسيقية…</string>
+    <string name="lbl_queue">طابور</string>
+    <string name="lbl_shuffle_shortcut_short">عشوائي</string>
+    <string name="lbl_shuffle_shortcut_long">تشغيل عشوائي للكل</string>
+    <string name="lng_tasker_start">تشغيل Auxio بأستخدام الحالة المحفوظه مسبقا. اذا لم تتوفر حالة, كل الاغاني ستشغل بشكل عشوائي.\n\nتحذير:كن حذرا بالتحكم بهذة الخدمة, اذا اغلقتها وفتحتها مجددا,قد يتوقف البرنامج عن العمل.</string>
+    <string name="err_no_app">لا يوجد تطبيق لفتح هذا الرابط</string>
+    <string name="lbl_copied">تم النسخ</string>
+    <string name="lbl_all_songs">كل الاغاني</string>
+    <string name="lbl_songs">اغاني</string>
+    <string name="lbl_albums">البومات</string>
+    <string name="lbl_artists">فنانين</string>
+    <string name="lbl_genres">الانواع</string>
+    <string name="lbl_playlists">قوائم التشغيل</string>
+    <string name="lbl_more">ألمزيد</string>
+    <string name="lbl_search">بحث</string>
+</resources>

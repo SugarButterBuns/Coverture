@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Framework-only replacement for the original Material3 theme chain
+    (Theme.Auxio -> V23 -> V27 -> V29 -> V31 -> Base -> Blue -> App). The UI itself is drawn by
+    Slint on a SurfaceView, so the window theme only has to get the window right: no action bar,
+    edge-to-edge system bars, and a background matching the app's surface color so the first
+    frame (and the pre-API-31 starting window) does not flash.
+
+    Each Theme.Auxio.V<n> below is a no-op alias here and is redefined in values-v<n>/ with the
+    attributes that API level introduced, so Theme.Auxio.App always picks up the newest ones.
+    -->
+
+    <!--
+    Day/night platform parent. values-night/themes.xml redefines it on the dark
+    android:Theme.Material.NoActionBar. Theme.Material is used rather than DeviceDefault because
+    it looks the same on every OEM and has light/dark variants from API 21, while
+    Theme.DeviceDefault.DayNight only exists from API 29.
+    -->
+    <style name="Theme.Auxio.Platform" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- API 24-26: base window setup. -->
+    <style name="Theme.Auxio.V24" parent="Theme.Auxio.Platform">
+        <!-- Surface color of the default (Blue) scheme; a plain color doubles as the splash. -->
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorBackground">@color/window_background</item>
+        <!-- Accent for any framework UI (dialogs, overscroll, recents) -->
+        <item name="android:colorPrimary">@color/accent_primary</item>
+        <item name="android:colorAccent">@color/accent_primary</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <!-- Edge-to-edge: we draw the bar backgrounds, the app lays out under them. -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowTranslucentNavigation">false</item>
+        <!-- Dark status bar icons in day mode (windowLightStatusBar is API 23). -->
+        <item name="android:statusBarColor">@color/chrome_transparent_ish</item>
+        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+        <!-- Navigation bar icons are always light before API 27, so keep a dark scrim. -->
+        <item name="android:navigationBarColor">@color/chrome_translucent</item>
+    </style>
+
+    <!-- Redefined in values-v27 (light navigation bar). -->
+    <style name="Theme.Auxio.V27" parent="Theme.Auxio.V24" />
+    <!-- Redefined in values-v28 (display cutout). -->
+    <style name="Theme.Auxio.V28" parent="Theme.Auxio.V27" />
+    <!-- Redefined in values-v29 (fully transparent bars). -->
+    <style name="Theme.Auxio.V29" parent="Theme.Auxio.V28" />
+    <!-- Redefined in values-v30 (display cutout "always"). -->
+    <style name="Theme.Auxio.V30" parent="Theme.Auxio.V29" />
+
+    <!-- Main application theme (name kept from the original). -->
+    <style name="Theme.Auxio.App" parent="Theme.Auxio.V30" />
+</resources>

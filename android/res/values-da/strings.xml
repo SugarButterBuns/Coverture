@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-da/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Spilles nu</string>
+    <string name="lbl_start_playback">Begynd afspilning</string>
+    <string name="lbl_indexer">Musikindlæser</string>
+    <string name="lbl_indexing">Indlæser musik</string>
+    <string name="lbl_observing">Holder øje med musikbibliotek</string>
+    <string name="lbl_queue">Kø</string>
+    <string name="lbl_shuffle_shortcut_short">Bland</string>
+    <string name="lbl_shuffle_shortcut_long">Bland alle</string>
+    <string name="lbl_all_songs">Alle sange</string>
+    <string name="lbl_songs">Sange</string>
+    <string name="lbl_albums">Albummer</string>
+    <string name="lbl_artists">Kunstnere</string>
+    <string name="lbl_genres">Genrer</string>
+    <string name="lbl_playlists">Spillelister</string>
+    <string name="lbl_more">Flere</string>
+    <string name="lbl_search">Søg</string>
+</resources>

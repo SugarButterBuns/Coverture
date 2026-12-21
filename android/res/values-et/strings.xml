@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-et/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Hetkel esitamisel</string>
+    <string name="lbl_start_playback">Alusta taasesitust</string>
+    <string name="lng_widget">Vaata ja halda muusika esitamist</string>
+    <string name="def_playback">Muusika pole esitamisel</string>
+    <string name="desc_change_repeat">Muuda kordamise režiimi</string>
+    <string name="desc_no_cover">Albumi kaanepilt</string>
+    <string name="desc_album_cover">%s albumi kaanepilt</string>
+    <string name="desc_play_pause">Esita või peata</string>
+    <string name="desc_shuffle">Lülita segamisrežiim sisse või välja</string>
+    <string name="desc_skip_next">Hüppa järgmise pala juurde</string>
+    <string name="desc_skip_prev">Hüppa viimase pala juurde</string>
+    <string name="lbl_indexer">Muusika on laadimisel</string>
+    <string name="lbl_indexing">Laadime muusikat</string>
+    <string name="lng_indexing">Laadime sinu muusikakogu…</string>
+    <string name="fmt_indexing">Laadime sinu muusikakogu… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Jälgime muudatusi muusikakogus</string>
+    <string name="lng_observing">Jälgime muudatusi sinu muusikakogus…</string>
+    <string name="lbl_queue">Esitusjärjekord</string>
+    <string name="lbl_shuffle_shortcut_short">Sega lood</string>
+    <string name="lbl_shuffle_shortcut_long">Sega kõik lood</string>
+    <string name="lng_tasker_start">Auxio käivitub varem salvestatud olekus. Kui sellist olekut ei leidu, siis segatakse kõikide lugude järjekord ning taasesitus algab koheselt. \n \nHOIATUS: Ole selle teenuse kasutamisel hoolikas - kui sa ta sulged ja siis proovid uuesti kasutada, siis rakendus ilmselt jookseb kokku.</string>
+    <string name="err_no_app">Ei leidu selle ülesande täitmiseks sobilikku rakendust</string>
+    <string name="lbl_copied">Kopeeritud lõikelauale</string>
+    <string name="err_share_failed">Seda pole võimalik jagada</string>
+    <string name="err_share_too_large">See on jagamiseks liiga mahukas</string>
+    <string name="lbl_all_songs">Kõik palad</string>
+    <string name="lbl_songs">Palad</string>
+    <string name="lbl_albums">Albumid</string>
+    <string name="lbl_artists">Esitajaid</string>
+    <string name="lbl_genres">Žanrid</string>
+    <string name="lbl_playlists">Esitusloendid</string>
+    <string name="lbl_more">Veel</string>
+    <string name="lbl_search">Otsi</string>
+</resources>

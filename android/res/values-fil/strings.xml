@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-fil/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Tinutugtog Ngayon</string>
+    <string name="lng_widget">Tignan at ayusin ang pagtugtog ng kanta</string>
+    <string name="lbl_indexer">Pagload ng kanta</string>
+    <string name="lbl_indexing">Nilo-load ang music</string>
+    <string name="lng_indexing">Nilo-load ang iyong music library…</string>
+    <string name="lbl_observing">Tinitignan ang music library</string>
+    <string name="lng_observing">Tinitignan ang iyong music library para sa mga pagbabago…</string>
+    <string name="lbl_queue">Ipa-pilahin</string>
+    <string name="lbl_shuffle_shortcut_short">Haluin</string>
+    <string name="lbl_shuffle_shortcut_long">Haluin Lahat</string>
+    <string name="lbl_all_songs">Lahat ng Kanta</string>
+    <string name="lbl_songs">Mga Kanta</string>
+    <string name="lbl_albums">Mga Album</string>
+    <string name="lbl_artists">Mga Artista</string>
+    <string name="lbl_genres">Mga Genre</string>
+    <string name="lbl_search">Hanapin</string>
+</resources>

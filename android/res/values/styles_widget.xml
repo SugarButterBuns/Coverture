@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Widget theme and styles, framework-only versions of the original styles_core.xml
+    (Theme.Auxio.Widget = Theme.Auxio.Blue below Android 12) and styles_android.xml. The colors
+    are the Blue scheme's (colors_widget.xml); values-v31 switches to the dynamic system colors.
+    -->
+    <style name="Theme.Auxio.Widget" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="colorPrimary">@color/widget_primary</item>
+        <item name="colorOnPrimary">@color/widget_on_primary</item>
+        <item name="colorSurface">@color/widget_surface</item>
+        <item name="colorSurfaceInverse">@color/widget_surface_inverse</item>
+        <item name="colorOnSurfaceInverse">@color/widget_on_surface_inverse</item>
+        <item name="colorControlNormal">@color/widget_control_normal</item>
+        <item name="android:textColorPrimary">@color/widget_on_surface</item>
+        <item name="android:textColorSecondary">@color/widget_control_normal</item>
+    </style>
+
+    <!-- TextAppearance.Material3.TitleMedium / BodyMedium. -->
+    <style name="TextAppearance.Auxio.Widget.TitleMedium" parent="@android:style/TextAppearance.Material">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0.009375</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="TextAppearance.Auxio.Widget.BodyMedium" parent="@android:style/TextAppearance.Material">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.0178571429</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+
+    <!-- Widget TextView that mimics the main Auxio Primary/Secondary TextViews. -->
+    <style name="Widget.Auxio.TextView.AppWidget" parent="@android:style/Widget.Material.TextView">
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textAlignment">viewStart</item>
+    </style>
+
+    <style name="Widget.Auxio.TextView.Primary.AppWidget" parent="Widget.Auxio.TextView.AppWidget">
+        <item name="android:textAppearance">@style/TextAppearance.Auxio.Widget.TitleMedium</item>
+    </style>
+
+    <style name="Widget.Auxio.TextView.Secondary.AppWidget" parent="Widget.Auxio.TextView.AppWidget">
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+        <item name="android:textAppearance">@style/TextAppearance.Auxio.Widget.BodyMedium</item>
+    </style>
+
+    <!-- A variant of PlaybackButton that plays along with AppWidget restrictions. -->
+    <style name="Widget.Auxio.MaterialButton.AppWidget" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:minHeight">@dimen/size_touchable_small</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+    </style>
+
+    <!-- A FAB-ish button that plays along with widget restrictions. -->
+    <style name="Widget.Auxio.MaterialButton.AppWidget.PlayPause" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:minWidth">@dimen/size_touchable_small</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:background">@drawable/ui_remote_fab_container_paused</item>
+        <item name="android:tint">?attr/colorOnPrimary</item>
+    </style>
+</resources>

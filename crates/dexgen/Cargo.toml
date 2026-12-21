@@ -1,0 +1,9 @@
+[package]
+name = "dexgen"
+version = "0.1.0"
+edition = "2024"
+description = "Pure-Rust DEX (version 035) writer for declaratively specified JNI stub classes"
+
+[dependencies]
+# RustCrypto, pure Rust: the DEX header's SHA-1 signature.
+sha1 = "0.10"

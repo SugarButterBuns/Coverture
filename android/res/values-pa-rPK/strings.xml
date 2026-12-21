@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-pa-rPK/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_indexer">سنگیت لوڈ کیتا جا رہا اے</string>
+    <string name="lbl_indexing">سنگیت لوڈ کیتا جا رہا اے</string>
+    <string name="lbl_all_songs">سارے گیت</string>
+    <string name="lbl_songs">گیت</string>
+    <string name="lbl_albums">البم</string>
+</resources>

@@ -1,0 +1,6 @@
+target/
+/out/
+*.apk
+*.idsig
+keystore.properties
+*.jks

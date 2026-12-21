@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Debug overlay (applied over res/ by apkbuild in debug builds): mirrors original/app/src/debug/res/values/donottranslate.xml so a
+debug build installs next to the release one with its own label and provider authority.
+-->
+<resources>
+    <string name="info_app_name" translatable="false">Coverture Debug</string>
+    <string name="pkg_authority_cover" translatable="false">io.github.sugarbutterbuns.coverture.debug.image.CoverProvider</string>
+</resources>

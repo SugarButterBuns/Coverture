@@ -1,0 +1,531 @@
+// THE UI CONTRACT: every struct, enum and global the Rust side drives. See ../UI_CONTRACT.md.
+//
+// Conventions:
+// - `in` properties are written by Rust (view-model state), `in-out` are shared (the UI may also
+//   change them, e.g. the current tab), `out` are computed by the UI.
+// - Callbacks are UI -> Rust events; Rust implements them with `global::<X>().on_*`.
+// - Every music row carries a stable `id` issued by the core (an index into its music tables);
+//   events refer to rows by that id (never by row position, which changes with sorting/filtering).
+// - Text that comes from the music library (names, paths) is passed through as-is; every other
+//   string is a string-resource key (Android `res/values/strings.xml` names) resolved in Slint
+//   through `Str` / `StrKey`, so all translations of the original app apply.
+
+/// Kinds of music items (org.oxycblt.musikr.Music subclasses).
+export enum MusicType { song, album, artist, genre, playlist }
+
+/// Row types of every list (home, detail, search, queue, pickers).
+export enum RowKind {
+    /// item_song: cover, name, artists, menu.
+    song,
+    /// item_parent: cover, name, info line, menu.
+    album,
+    artist,
+    genre,
+    playlist,
+    /// item_album_song: track number tile, name, duration (album detail).
+    album-song,
+    /// item_header: plain section header (`title-key` / `title`).
+    header,
+    /// item_sort_header: header with a sort button.
+    sort-header,
+    /// item_edit_header: header with edit + sort buttons (playlist detail).
+    edit-header,
+    /// item_disc_header: disc icon, "Disc N", disc name.
+    disc-header,
+    /// item_divider.
+    divider,
+    /// item_editable_song: playlist editing / queue row with drag handle and swipe-to-delete.
+    editable-song,
+}
+
+/// How a row's secondary line (or a detail header's info line) is built.
+export enum InfoKind {
+    /// Use `subtitle` verbatim (artist names, durations, …); `subtitle-key` if subtitle is empty.
+    text,
+    /// "N albums • M songs" (artists; 0 -> def_album_count / def_song_count).
+    album-song-counts,
+    /// "N artists • M songs" (genres).
+    artist-song-counts,
+    /// "N songs" or def_song_count (playlists).
+    song-count,
+    /// "date • N songs • duration" (album detail header; `subtitle` = date, `extra` = duration).
+    album-info,
+    /// "N songs • duration" (playlist detail header; `extra` = duration).
+    song-count-duration,
+}
+
+/// One row of any music list. Rust provides these through a `slint::Model` (lazy for big
+/// lists: only visible rows are queried; covers can be loaded asynchronously and the row
+/// re-notified with `row_changed`).
+export struct ListRow {
+    kind: RowKind,
+    /// Stable core id of the item (song/album/… id), or of the header.
+    id: int,
+    /// The item's music type (for events).
+    type: MusicType,
+    /// Resolved name. Empty -> use `title-key` (string resource name, e.g. "def_artist").
+    title: string,
+    title-key: string,
+    subtitle: string,
+    subtitle-key: string,
+    info: InfoKind,
+    count-a: int,
+    count-b: int,
+    /// Track number (album-song), disc number (disc-header).
+    number: int,
+    /// Extra text (duration for album-song rows, disc name for disc headers).
+    extra: string,
+    /// Cover / composite image (empty image -> placeholder icon for `type`).
+    cover: image,
+    /// Current playback item: shows the playing indicator, primary-coloured title.
+    active: bool,
+    /// In the multi-selection: shows the check badge and the activated background.
+    selected: bool,
+    /// Disabled look (alpha 0.5), e.g. already-played queue items.
+    dimmed: bool,
+}
+
+/// Identifies which list an event came from.
+export enum ListId { home-songs, home-albums, home-artists, home-genres, home-playlists, detail, search, queue, picker }
+
+// ---------------------------------------------------------------------------------------------
+// Navigation
+
+/// Screens of the inner navigation graph (navigation/inner.xml).
+export enum Screen { home, search, detail, settings, settings-ui, settings-personalize, settings-music, settings-audio, about }
+
+/// Modal dialogs and sheets. Only one is shown at a time; Rust sets `Nav.dialog`.
+export enum DialogKind {
+    none,
+    /// Bottom-sheet item menu (dialog_menu.xml). Data: `MenuState`.
+    menu,
+    /// Sort sheet (dialog_sort.xml). Data: `SortState`.
+    sort,
+    /// New/rename playlist (dialog_playlist_name.xml). Data: `PlaylistDialogState`.
+    playlist-name,
+    /// Delete playlist confirmation (dialog_delete_playlist.xml).
+    delete-playlist,
+    /// Export playlist (dialog_playlist_export.xml).
+    export-playlist,
+    /// Add to playlist picker (dialog_music_choices.xml with "new playlist" item).
+    add-to-playlist,
+    /// Artist/genre pickers for "go to artist"/"play from artist" (dialog_music_choices.xml).
+    music-choices,
+    /// Song properties (dialog_song_detail.xml). Data: `SongDetailState`.
+    song-detail,
+    /// Accent picker (dialog_accent.xml).
+    accent,
+    /// Theme / list preferences (IntListPreferenceDialog).
+    int-list,
+    /// Library tabs customization (dialog_tabs.xml).
+    tabs,
+    /// Separators (dialog_separators.xml).
+    separators,
+    /// Music locations (dialog_music_locations.xml).
+    locations,
+    /// ReplayGain pre-amp (dialog_pre_amp.xml).
+    pre-amp,
+    /// Indexing error details (dialog_error_details.xml).
+    error-details,
+    /// Generic message dialog (lockscreen permission etc.). Data: `MessageState`.
+    message,
+}
+
+export global Nav {
+    /// Current screen of the explore (inner) graph.
+    in-out property <Screen> screen: Screen.home;
+    /// +1 when the last navigation went forward, -1 when it went back (drives transitions).
+    in property <int> direction: 1;
+    /// Whether back navigation is possible (shows the up arrow).
+    in property <bool> can-go-back: false;
+    /// The home toolbar's overflow menu (settings, about) is open: back closes it first.
+    in-out property <bool> overflow-open: false;
+    in-out property <DialogKind> dialog: DialogKind.none;
+    /// Playback sheet: 0 = collapsed (bar), 1 = expanded (panel). Animated by the UI; Rust may
+    /// set it to open/close the sheet.
+    in-out property <float> sheet-expansion: 0;
+    /// Queue sheet inside the playback panel: 0 = collapsed handle, 1 = expanded.
+    in-out property <float> queue-expansion: 0;
+    /// The playback sheet is hidden when nothing is playing.
+    in property <bool> sheet-visible: false;
+    /// The user wants to go back (system back gesture / up button). Rust pops its stack.
+    callback back();
+    /// Navigate to a screen (settings/about/search from menus).
+    callback navigate(Screen);
+    /// Navigate to the detail screen of an item.
+    callback show-item(MusicType, int);
+    /// A dialog was dismissed by the user (scrim tap, back, cancel).
+    callback dismiss-dialog();
+}
+
+/// Transient snackbar (Snackbar.make). Rust sets `message` and bumps `serial` to show it.
+export global Snackbar {
+    in property <string> message;
+    in property <string> action-label;
+    in property <int> serial: 0;
+    in property <duration> length: 4s;
+    callback action();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Home
+
+export enum HomeTabKind { songs, albums, artists, genres, playlists }
+
+export struct TabSetting { kind: HomeTabKind, visible: bool }
+
+/// home/HomeViewModel + IndexerViewModel state.
+export struct IndexingInfo {
+    /// 0 = done/idle, 1 = indexing, 2 = error.
+    state: int,
+    /// Items processed / total (total 0 = indeterminate).
+    current: int,
+    total: int,
+    /// Error string key (err_*), for the error state.
+    error-key: string,
+}
+
+export global HomeState {
+    /// Visible tabs in user order (set_key_home_tabs).
+    in property <[HomeTabKind]> tabs: [HomeTabKind.songs, HomeTabKind.albums, HomeTabKind.artists, HomeTabKind.genres, HomeTabKind.playlists];
+    in-out property <int> current-tab: 0;
+    in property <[ListRow]> songs;
+    in property <[ListRow]> albums;
+    in property <[ListRow]> artists;
+    in property <[ListRow]> genres;
+    in property <[ListRow]> playlists;
+    in property <IndexingInfo> indexing;
+    /// No music loaded at all (shows the "set locations" empty state).
+    in property <bool> no-music: false;
+    callback tab-selected(int);
+    callback item-clicked(ListId, int /* row id */);
+    callback item-long-pressed(ListId, int);
+    callback item-menu(ListId, int);
+    callback shuffle-all();
+    callback new-playlist();
+    callback import-playlist();
+    callback search();
+    callback sort();
+    callback open-settings();
+    callback open-about();
+    callback set-locations();
+    callback show-error-details();
+    /// Fast-scroller popup text for row `index` of list `ListId` (first letter, year, …).
+    pure callback popup-text(ListId, int) -> string;
+}
+
+/// Multi-selection (list/ListViewModel). Shared by home, detail and search (MultiToolbar).
+export global Selection {
+    in property <int> count: 0;
+    callback clear();
+    callback play-next();
+    callback add-to-playlist();
+    /// Overflow: menu/selection.xml actions ("play", "shuffle", "queue_add", "share").
+    callback action(string);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Detail
+
+export struct DetailHeader {
+    type: MusicType,
+    /// String key of the type label (lbl_album / lbl_ep_live / lbl_artist / lbl_genre / lbl_playlist…).
+    type-key: string,
+    name: string,
+    name-key: string,
+    /// Album: artist names (clickable). Artist: genre names. Empty -> hidden.
+    subhead: string,
+    info: InfoKind,
+    count-a: int,
+    count-b: int,
+    /// album-info: date string ("" -> def_date); extra: formatted duration.
+    date: string,
+    extra: string,
+    cover: image,
+    /// Play/shuffle enabled (artists without songs disable them).
+    playable: bool,
+}
+
+export global DetailState {
+    in property <DetailHeader> header;
+    in property <[ListRow]> rows;
+    /// Playlist editing mode (toolbar_edit, editable rows with handles).
+    in property <bool> editing: false;
+    callback play();
+    callback shuffle();
+    callback subhead-clicked();
+    callback item-clicked(int /* row id */);
+    callback item-long-pressed(int);
+    callback item-menu(int);
+    callback header-sort(int /* header row id */);
+    callback header-edit();
+    /// Toolbar overflow (menu/detail_*.xml action ids without the "action_" prefix).
+    callback menu-action(string);
+    // Playlist editing
+    callback save-edit();
+    callback cancel-edit();
+    callback move-row(int /* from index */, int /* to index */);
+    callback remove-row(int /* index */);
+    pure callback popup-text(int) -> string;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Search
+
+export enum SearchFilter { all, songs, albums, artists, genres, playlists }
+
+export global SearchState {
+    in-out property <string> query;
+    in-out property <SearchFilter> filter: SearchFilter.all;
+    in property <[ListRow]> rows;
+    callback query-changed(string);
+    callback filter-changed(SearchFilter);
+    callback item-clicked(int);
+    callback item-long-pressed(int);
+    callback item-menu(int);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Playback
+
+export enum RepeatMode { none, all, track }
+/// set_key_bar_action
+export enum BarAction { next, repeat, shuffle }
+
+export global PlaybackState {
+    in property <bool> has-song: false;
+    in property <string> title;
+    in property <string> artist;
+    in property <string> album;
+    /// Parent the song is played from (playback panel subtitle); "" -> lbl_all_songs.
+    in property <string> parent-name;
+    in property <image> cover;
+    /// Previous / next covers for the cover swiper.
+    in property <image> prev-cover;
+    in property <image> next-cover;
+    in property <bool> has-prev: false;
+    in property <bool> has-next: false;
+    in property <bool> playing: false;
+    in property <RepeatMode> repeat: RepeatMode.none;
+    in property <bool> shuffled: false;
+    in property <BarAction> bar-action: BarAction.next;
+    /// Position and duration in deciseconds (the original's "Ds" unit).
+    in property <int> position-ds: 0;
+    in property <int> duration-ds: 0;
+    /// Pre-formatted times ("3:08").
+    in property <string> position-text;
+    in property <string> duration-text;
+    /// The equalizer menu entry is available.
+    in property <bool> has-equalizer: true;
+    callback play-pause();
+    callback next();
+    callback prev();
+    callback toggle-repeat();
+    callback toggle-shuffle();
+    callback seek(int /* ds */);
+    /// Rust: update the position now. The animation clock calls it every 7th tick (210 ms), so
+    /// the position moves in frames drawn anyway: separate timers added 5 more frames a second.
+    callback position-tick();
+    /// User is dragging the seek bar (position preview). Rust returns the formatted time.
+    pure callback format-ds(int) -> string;
+    /// Seek relative (stepper overlay double tap), in seconds.
+    callback step(int);
+    callback open-equalizer();
+    /// The more button (menu/playback_song.xml).
+    callback open-menu();
+    /// Swiped the cover carousel to the previous / next song.
+    callback swipe-prev();
+    callback swipe-next();
+    callback show-artist();
+    callback show-album();
+}
+
+export global QueueState {
+    in property <[ListRow]> rows;
+    /// Index of the current song in `rows`.
+    in property <int> current-index: 0;
+    /// Scroll request (`QueueViewModel.scrollTo`): bump `scroll-serial` to bring row
+    /// `scroll-index` into view (to the top) if it is not fully visible.
+    in property <int> scroll-index: -1;
+    in property <int> scroll-serial: 0;
+    callback item-clicked(int /* index */);
+    callback move-row(int, int);
+    callback remove-row(int);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Menus and dialogs
+
+/// One option of an item menu (list/menu/Menu.kt).
+export struct MenuItem {
+    /// Action id without "action_" (play, shuffle, detail, play_next, queue_add, playlist_add,
+    /// artist_details, album_details, share, rename, import, export, delete, …).
+    action: string,
+    label-key: string,
+    icon: image,
+    enabled: bool,
+}
+
+export global MenuState {
+    /// Type label key (lbl_song, lbl_album, lbl_ep, lbl_artist, …).
+    in property <string> type-key;
+    /// The item: title, info line (InfoKind + counts), cover, type.
+    in property <ListRow> item;
+    in property <[MenuItem]> items;
+    callback action(string);
+}
+
+export struct SortOption { key: string /* lbl_name etc */, id: int }
+
+export global SortState {
+    in property <[SortOption]> modes;
+    in-out property <int> selected-mode;
+    /// 0 = ascending, 1 = descending, -1 = none (direction not applicable).
+    in-out property <int> direction;
+    callback apply(int /* mode id */, int /* direction */);
+}
+
+export global PlaylistDialogState {
+    /// true: rename, false: new playlist.
+    in property <bool> renaming;
+    in-out property <string> name;
+    in property <string> placeholder;
+    in property <bool> name-valid: true;
+    in property <string> playlist-name;
+    /// Export: 0 = relative, 1 = absolute paths; windows-compatible paths.
+    in-out property <int> path-style: 0;
+    in-out property <bool> windows-paths: false;
+    /// Add-to-playlist / music-choices pickers.
+    in property <string> picker-title-key;
+    in property <[ListRow]> choices;
+    callback name-edited(string);
+    callback confirm-name(string);
+    callback confirm-delete();
+    callback confirm-export(int, bool);
+    callback choose(int /* row id */);
+    callback new-playlist();
+}
+
+export struct PropertyRow { name-key: string, value: string }
+
+export global SongDetailState {
+    in property <[PropertyRow]> properties;
+}
+
+export global MessageState {
+    in property <string> title-key;
+    in property <string> message-key;
+    in property <string> message;
+    in property <string> confirm-key: "lbl_ok";
+    in property <string> cancel-key;
+    callback confirm();
+}
+
+export global ErrorState {
+    in property <string> trace;
+    callback copy();
+    callback report();
+    callback retry();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Settings
+
+export struct AccentChoice {
+    /// Accent index (persisted).
+    index: int,
+    name-key: string,
+    primary: color,
+    dynamic: bool,
+}
+
+export struct LocationRow { path: string }
+
+export global SettingsState {
+    // UI
+    in-out property <int> theme: 0; // 0 auto, 1 light, 2 dark (set_key_theme)
+    in-out property <int> accent: 5;
+    in property <[AccentChoice]> accents;
+    in-out property <bool> black-theme: false;
+    in-out property <bool> round-mode: true;
+    // Personalize
+    in-out property <[TabSetting]> tabs;
+    in-out property <int> bar-action: 0;
+    in-out property <bool> lockscreen-player: false;
+    in-out property <int> play-in-list-with: 0;
+    in-out property <int> play-in-parent-with: 0;
+    in-out property <bool> keep-shuffle: true;
+    in-out property <bool> task-exit: false;
+    // Content
+    in-out property <bool> observing: false;
+    in-out property <bool> auto-sort-names: true;
+    in-out property <bool> hide-collaborators: false;
+    in-out property <int> cover-mode: 2;
+    in-out property <bool> square-covers: false;
+    /// Separators: ",", ";", "/", "+", "&"
+    in-out property <[bool]> separators: [false, false, false, false, false];
+    // Audio
+    in-out property <bool> headset-autoplay: false;
+    in-out property <bool> rewind-prev: true;
+    in-out property <bool> repeat-pause: false;
+    in-out property <bool> remember-pause: false;
+    in-out property <int> replay-gain: 2;
+    in-out property <float> pre-amp-with: 0;
+    in-out property <float> pre-amp-without: 0;
+    // Music locations dialog
+    in-out property <int> locations-mode: 0; // 0 file picker (SAF), 1 system database
+    in-out property <int> filter-mode: 0; // 0 include, 1 exclude
+    in property <[LocationRow]> music-locations;
+    in property <[LocationRow]> filtered-locations;
+    in-out property <bool> with-hidden: false;
+    in-out property <bool> exclude-non-music: true;
+    in-out property <bool> saf-multithread: false;
+    in property <bool> storage-granted: true;
+    /// The list preference shown in the int-list dialog: its title key, entry keys and value.
+    in property <string> list-title-key;
+    in property <[string]> list-entry-keys;
+    in property <[image]> list-entry-icons;
+    in-out property <int> list-selected;
+    /// A preference changed. `key` is the Android preference key (set_key_* value, e.g.
+    /// "KEY_THEME2"), values are passed as int/bool/float.
+    callback int-changed(string, int);
+    callback bool-changed(string, bool);
+    callback float-changed(string, float);
+    /// A preference row that opens a dialog or performs an action was clicked (by key).
+    callback preference-clicked(string);
+    callback tabs-changed([TabSetting]);
+    callback separators-changed([bool]);
+    callback add-location(bool /* filtered list */);
+    callback remove-location(bool, int);
+    callback grant-storage();
+    callback list-chosen(int);
+    /// Locations dialog: "Save" (after the int/bool-changed calls carrying the dialog values).
+    callback locations-saved();
+    /// Locations dialog: the load mode toggle changed (0 file picker, 1 system database), so
+    /// `filtered-locations` shows the excluded (file picker) or filtered (system) folders.
+    callback locations-mode-changed(int);
+}
+
+export global AboutState {
+    in property <string> version: "2.0.0";
+    in property <int> songs;
+    in property <int> albums;
+    in property <int> artists;
+    in property <int> genres;
+    in property <string> total-duration;
+    in property <string> total-size;
+    /// Opens a link: "code", "wiki", "licenses", "profile", "donate", "github".
+    callback open-link(string);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lockscreen player (playback/lockscreen/LockscreenActivity.kt)
+
+export global LockscreenState {
+    /// Formatted locally by the platform (TextClock).
+    in property <string> time;
+    in property <string> date;
+    /// Blurred backdrop (a downscaled copy of the art); `cover` is the full uncropped art.
+    in property <image> backdrop;
+    callback unlock();
+}

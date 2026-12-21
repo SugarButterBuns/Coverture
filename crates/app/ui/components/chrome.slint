@@ -1,0 +1,361 @@
+// App chrome: toolbars (AuxioToolbar / MultiToolbar), tabs, FABs (incl. the speed dial),
+// snackbar, dialogs and modal bottom sheets.
+
+import { Theme, Type, Dims, TextStyle } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Str } from "generated/strings.slint";
+import { Txt, Icon, IconButton, StateLayer, Button, ButtonStyle, MarqueeText } from "basics.slint";
+
+/// Window size, mirrored by the main window (for dialogs sized relative to it).
+export global Win {
+    in-out property <length> width: 412px;
+    in-out property <length> height: 915px;
+}
+
+/// A toolbar action button.
+export struct ToolbarAction { id: string, icon: image, label: string }
+
+/// AuxioToolbar: 64dp, navigation icon, title (+ subtitle), action icons, overflow.
+export component Toolbar inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> nav-icon;
+    in property <bool> has-nav: false;
+    in property <bool> centered: false;
+    in property <TextStyle> title-style: Type.title-large-em;
+    in property <TextStyle> subtitle-style: Type.label-medium-em;
+    in property <[ToolbarAction]> actions;
+    /// Show the overflow (three dots) button.
+    in property <bool> has-overflow: false;
+    in property <bool> actions-enabled: true;
+    callback nav-clicked();
+    callback action(string);
+    callback overflow();
+    height: Dims.toolbar-height;
+    property <length> start-w: has-nav ? 4px + 48px + 4px : 16px;
+    property <length> end-w: 4px + (actions.length + (has-overflow ? 1 : 0)) * 48px;
+    if root.has-nav: IconButton {
+        x: Theme.mx(4px, 48px, root.width);
+        y: (root.height - self.height) / 2;
+        icon: root.nav-icon;
+        icon-color: Theme.palette.on-surface;
+        accessible-name: "";
+        clicked => { root.nav-clicked(); }
+    }
+    VerticalLayout {
+        property <length> cw: root.centered ? root.width - 2 * max(root.start-w, root.end-w) : root.width - root.start-w - root.end-w - 4px;
+        x: root.centered ? (root.width - self.width) / 2 : Theme.mx(root.start-w + (root.has-nav ? 4px : 0px), self.width, root.width);
+        width: cw;
+        alignment: center;
+        Txt {
+            text: root.title;
+            style: root.title-style;
+            color: Theme.palette.on-surface;
+            horizontal-alignment: root.centered ? TextHorizontalAlignment.center : Theme.start-align;
+        }
+        if root.subtitle != "": Txt {
+            text: root.subtitle;
+            style: root.subtitle-style;
+            color: Theme.text-secondary;
+            horizontal-alignment: root.centered ? TextHorizontalAlignment.center : Theme.start-align;
+        }
+    }
+    for a[i] in root.actions: IconButton {
+        x: Theme.mx(root.width - 4px - (root.actions.length - i + (root.has-overflow ? 1 : 0)) * 48px, 48px, root.width);
+        y: (root.height - self.height) / 2;
+        icon: a.icon;
+        enabled: root.actions-enabled;
+        icon-color: Theme.palette.on-surface-variant;
+        accessible-name: a.label;
+        clicked => { root.action(a.id); }
+    }
+    if root.has-overflow: IconButton {
+        x: Theme.mx(root.width - 4px - 48px, 48px, root.width);
+        y: (root.height - self.height) / 2;
+        icon: Icons.more-vert-24;
+        icon-color: Theme.palette.on-surface-variant;
+        accessible-name: Str.lbl_more;
+        clicked => { root.overflow(); }
+    }
+}
+
+/// Selection toolbar of MultiToolbar: close, "N selected", play next, add to playlist, overflow.
+export component SelectionToolbar inherits Toolbar {
+    in property <int> count;
+    has-nav: true;
+    nav-icon: Icons.close-24;
+    title: Str.fmt_selected(count);
+    actions: [
+        { id: "play_next", icon: Icons.play-next-24, label: Str.lbl_play_next },
+        { id: "playlist_add", icon: Icons.playlist-add-24, label: Str.lbl_playlist_add },
+    ];
+    has-overflow: true;
+}
+
+/// Scrollable TabLayout with the M3 primary indicator.
+export component Tabs inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> count: labels.length;
+    in-out property <int> current;
+    callback selected(int);
+    height: Dims.tab-height;
+    flick := Flickable {
+        content-width: max(self.width, lay.preferred-width);
+        lay := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            alignment: start;
+            for l[i] in root.labels: Rectangle {
+                width: i < root.count ? lbl.preferred-width + 32px : 0px;
+                visible: i < root.count;
+                // Scroll the selected tab into view (scrollable TabLayout behaviour).
+                property <bool> sel: i == root.current;
+                changed sel => {
+                    if self.sel {
+                        flick.content-x = -clamp(self.x + self.width / 2 - flick.width / 2, 0px, max(0px, flick.content-width - flick.width));
+                    }
+                }
+                lbl := Txt {
+                    text: l;
+                    style: Type.title-small-em;
+                    color: i == root.current ? Theme.palette.primary : Theme.palette.on-surface-variant;
+                    horizontal-alignment: center;
+                }
+                // indicator: rounded top, width of the label (M3 primary tab)
+                Rectangle {
+                    y: parent.height - 3px;
+                    height: 3px;
+                    width: lbl.preferred-width;
+                    border-top-left-radius: 3px;
+                    border-top-right-radius: 3px;
+                    background: Theme.palette.primary;
+                    opacity: i == root.current ? 1 : 0;
+                    animate opacity { duration: Theme.anim-short; }
+                }
+                StateLayer {
+                    pressed: ta.pressed;
+                    hovered: ta.has-hover;
+                }
+                ta := TouchArea {
+                    clicked => {
+                        root.current = i;
+                        root.selected(i);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Material 3 FAB (56dp, corner 16, primary container).
+export component Fab inherits Rectangle {
+    in property <image> icon;
+    in property <length> icon-rotation: 0px; // unused placeholder for API symmetry
+    in property <angle> rotation: 0deg;
+    in property <string> accessible-name;
+    callback clicked();
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: Theme.palette.primary-container;
+    drop-shadow-blur: 6px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: #00000040;
+    accessible-role: button;
+    accessible-label: accessible-name;
+    Icon {
+        source: root.icon;
+        tint: Theme.palette.on-primary-container;
+        transform-rotation: root.rotation;
+        animate transform-rotation { duration: Theme.anim-medium; easing: ease-out; }
+    }
+    StateLayer {
+        border-radius: parent.border-radius;
+        pressed: ta.pressed;
+        hovered: ta.has-hover;
+        base: Theme.palette.on-primary-container;
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+/// One entry of the speed dial (label chip + small FAB).
+export struct SpeedDialItem { id: string, icon: image, label: string }
+
+/// ThemedSpeedDialView: "+" FAB that rotates 135° and reveals the playlist creation actions.
+export component SpeedDial inherits Rectangle {
+    in property <[SpeedDialItem]> items;
+    in-out property <bool> open: false;
+    callback action(string);
+    // The scrim covering the screen when open is drawn by the parent (main_scrim).
+    width: 56px;
+    height: 56px;
+    for it[i] in root.items: Rectangle {
+        property <length> offset: (root.items.length - i) * 64px;
+        x: Theme.rtl ? 0px : root.width - self.width;
+        y: root.open ? -offset : 0px;
+        width: lbl-chip.preferred-width + 8px + 56px;
+        height: 56px;
+        opacity: root.open ? 1 : 0;
+        visible: self.opacity > 0;
+        animate y, opacity { duration: Theme.anim-medium; easing: ease-out; }
+        lbl-chip := Rectangle {
+            x: Theme.rtl ? 64px : 0px;
+            y: 12px;
+            height: 32px;
+            preferred-width: t.preferred-width + 24px;
+            width: self.preferred-width;
+            border-radius: 8px;
+            background: Theme.palette.surface-container-high;
+            drop-shadow-blur: 3px;
+            drop-shadow-color: #00000030;
+            t := Txt {
+                text: it.label;
+                style: Type.label-large-em;
+                horizontal-alignment: center;
+            }
+        }
+        Rectangle {
+            x: Theme.rtl ? 0px : parent.width - 48px - 4px;
+            y: 4px;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: Theme.palette.secondary-container;
+            Icon {
+                source: it.icon;
+                tint: Theme.palette.on-secondary-container;
+            }
+        }
+        TouchArea {
+            clicked => {
+                root.open = false;
+                root.action(it.id);
+            }
+        }
+    }
+    Fab {
+        icon: Icons.add-24;
+        rotation: root.open ? 135deg : 0deg;
+        accessible-name: Str.lbl_new_playlist;
+        clicked => { root.open = !root.open; }
+    }
+}
+
+/// Snackbar (inverse surface) shown at the bottom above the playback bar.
+export component SnackbarView inherits Rectangle {
+    in property <string> message;
+    in property <string> action-label;
+    in property <bool> shown;
+    callback action();
+    height: 48px;
+    border-radius: 4px;
+    background: Theme.palette.inverse-surface;
+    drop-shadow-blur: 6px;
+    drop-shadow-color: #00000040;
+    opacity: shown ? 1 : 0;
+    visible: self.opacity > 0;
+    animate opacity { duration: Theme.anim-short; }
+    Txt {
+        x: Theme.mx(16px, self.width, root.width);
+        width: root.width - 32px - (root.action-label != "" ? act.width : 0px);
+        text: root.message;
+        style: Type.body-medium;
+        color: Theme.palette.inverse-on-surface;
+    }
+    act := Button {
+        visible: root.action-label != "";
+        x: Theme.mx(root.width - self.width - 8px, self.width, root.width);
+        y: 4px;
+        kind: ButtonStyle.text;
+        text: root.action-label;
+        clicked => { root.action(); }
+    }
+}
+
+/// Bottom sheet drag handle (BottomSheetDragHandleView).
+export component DragHandle inherits Rectangle {
+    height: 32px;
+    Rectangle {
+        y: 16px;
+        width: 32px;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.palette.on-surface-variant.transparentize(0.6);
+    }
+}
+
+/// Material 3 basic dialog (MaterialAlertDialog): title, content (children), buttons.
+export component DialogFrame inherits Rectangle {
+    in property <string> title;
+    in property <string> confirm-label;
+    in property <string> cancel-label;
+    in property <string> neutral-label;
+    in property <bool> confirm-enabled: true;
+    in property <length> max-content-height: 480px;
+    callback confirm();
+    callback cancel();
+    callback neutral();
+    width: min(Win.width - 48px, 560px);
+    border-radius: 28px;
+    background: Theme.palette.surface-container-high;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #00000050;
+    height: min(frame-lay.preferred-height, Win.height - Theme.inset-top - Theme.inset-bottom - 48px);
+    clip: true;
+    frame-lay := VerticalLayout {
+        padding-top: 24px;
+        padding-bottom: 20px;
+        spacing: 16px;
+        if root.title != "": Text {
+            x: 24px;
+            width: root.width - 48px;
+            text: root.title;
+            font-size: Type.headline-small.size;
+            letter-spacing: Type.headline-small.spacing;
+            color: Theme.palette.on-surface;
+            horizontal-alignment: Theme.start-align;
+            wrap: word-wrap;
+        }
+        VerticalLayout {
+            @children
+        }
+        if root.confirm-label != "" || root.cancel-label != "" || root.neutral-label != "": HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            spacing: 8px;
+            alignment: end;
+            if root.neutral-label != "": Button {
+                kind: ButtonStyle.text;
+                text: root.neutral-label;
+                clicked => { root.neutral(); }
+            }
+            if root.neutral-label != "": Rectangle { horizontal-stretch: 1; }
+            if root.cancel-label != "": Button {
+                kind: ButtonStyle.text;
+                text: root.cancel-label;
+                clicked => { root.cancel(); }
+            }
+            if root.confirm-label != "": Button {
+                kind: ButtonStyle.text;
+                text: root.confirm-label;
+                enabled: root.confirm-enabled;
+                clicked => { root.confirm(); }
+            }
+        }
+    }
+}
+
+/// Modal bottom sheet container (Widget.Auxio.BottomSheet.Modal): rounded top, drag handle,
+/// slides in from the bottom; dragging it down dismisses it.
+export component SheetFrame inherits Rectangle {
+    in property <length> sheet-max-height: 640px;
+    callback dismiss();
+    width: min(Win.width, 640px);
+    border-top-left-radius: 28px;
+    border-top-right-radius: 28px;
+    background: Theme.palette.surface-container-low;
+    clip: true;
+    @children
+}

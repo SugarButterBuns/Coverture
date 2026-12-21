@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-de/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Aktuelle Wiedergabe</string>
+    <string name="lbl_start_playback">Wiedergabe starten</string>
+    <string name="lng_widget">Musikwiedergabe anzeigen und kontrollieren</string>
+    <string name="def_playback">Keine Musik wird gespielt</string>
+    <string name="desc_change_repeat">Art der Wiederholung ändern</string>
+    <string name="desc_no_cover">Albumcover</string>
+    <string name="desc_album_cover">Albumcover für %s</string>
+    <string name="desc_play_pause">Abspielen oder pausieren</string>
+    <string name="desc_shuffle">Zufällig an- oder ausschalten</string>
+    <string name="desc_skip_next">Zum nächsten Lied springen</string>
+    <string name="desc_skip_prev">Zum letzten Lied springen</string>
+    <string name="lbl_indexer">Musikwiedergabe</string>
+    <string name="lbl_indexing">Musik wird geladen</string>
+    <string name="lng_indexing">Deine Musikbibliothek wird geladen…</string>
+    <string name="fmt_indexing">Lade deine Musikbibliothek… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Überwachen der Musikbibliothek</string>
+    <string name="lng_observing">Änderungen in deiner Musikbibliothek werden überprüft…</string>
+    <string name="lbl_queue">Warteschlange</string>
+    <string name="lbl_shuffle_shortcut_short">Mischen</string>
+    <string name="lbl_shuffle_shortcut_long">Alle mischen</string>
+    <string name="lng_tasker_start">Startet Auxio mit dem vorher gespeicherten Zustand. Wenn kein gespeicherter Zustand vorhanden ist, werden alle Lieder zufällig abgespielt. Die Wiedergabe startet sofort. \n \nACHTUNG: Sei vorsichtig bei der Steuerung dieses Dienstes. Wenn du ihn schließt und dann erneut versuchst, ihn zu nutzen, stürzt die App wahrscheinlich ab.</string>
+    <string name="err_no_app">Es konnte keine App gefunden werden, die diese Aufgabe übernehmen kann</string>
+    <string name="lbl_copied">Kopiert</string>
+    <string name="err_share_failed">Konnte nicht geteilt werden</string>
+    <string name="err_share_too_large">Zu groß zum Teilen</string>
+    <string name="lbl_all_songs">Alle Lieder</string>
+    <string name="lbl_songs">Lieder</string>
+    <string name="lbl_albums">Alben</string>
+    <string name="lbl_artists">Künstler</string>
+    <string name="lbl_genres">Genres</string>
+    <string name="lbl_playlists">Wiedergabelisten</string>
+    <string name="lbl_more">Mehr</string>
+    <string name="lbl_search">Suchen</string>
+</resources>

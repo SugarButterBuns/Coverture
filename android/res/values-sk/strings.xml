@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-sk/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Práve hrá</string>
+    <string name="lbl_start_playback">Spustiť prehrávanie</string>
+    <string name="lng_widget">Zobrazenie a ovládanie prehrávania hudby</string>
+    <string name="lbl_indexer">Načítavanie hudby</string>
+    <string name="lbl_indexing">Hudba sa načítava</string>
+    <string name="lbl_observing">Sledovanie zmien v hudobnej knižnici</string>
+    <string name="lbl_queue">Fronta</string>
+    <string name="lbl_shuffle_shortcut_short">Náhodne</string>
+    <string name="lbl_shuffle_shortcut_long">Všetko náhodne</string>
+    <string name="lbl_copied">Skopírovať</string>
+    <string name="lbl_all_songs">Všetky skladby</string>
+    <string name="lbl_songs">Skladby</string>
+    <string name="lbl_albums">Albumy</string>
+    <string name="lbl_artists">Umelci</string>
+    <string name="lbl_genres">Žánre</string>
+    <string name="lbl_playlists">Zoznamy skladieb</string>
+    <string name="lbl_more">Viac</string>
+    <string name="lbl_search">Hľadať</string>
+</resources>

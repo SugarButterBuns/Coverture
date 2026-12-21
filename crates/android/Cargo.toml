@@ -1,0 +1,27 @@
+[package]
+name = "coverture-android"
+version = "0.1.0"
+edition = "2024"
+description = "Coverture's Android platform layer: JNI runtime, component routing, Slint backend, audio output"
+
+# Everything is Android-only; on other targets the crate is empty (see `src/lib.rs`).
+#
+# Dependency rule (ARCHITECTURE.md): none of these has a build script that compiles C/C++ or
+# Java. jni (no build.rs), ndk-sys (bindings only), libc (cfg-only build.rs), slint/i-slint-*
+# with no backend feature (the compiler build.rs only generates Rust), femtovg (pure Rust).
+# EGL/GLES are bound by hand in `ui/egl.rs` so only EGL 1.4 / GLES symbols are referenced.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+ndk-sys = { version = "0.6", features = ["media"] }
+libc = "0.2"
+log = { version = "0.4", features = ["std"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-femtovg"] }
+# Slint does not expose its FemtoVG renderer on Android (it assumes the android-activity
+# backend), so use the renderer crate directly. Pinned to the exact Slint version.
+i-slint-renderer-femtovg = { version = "=1.19.1", features = ["opengl"] }
+# For the backend-only internals (IME requests, safe area, touch events, color scheme).
+i-slint-core = { version = "=1.19.1", default-features = false, features = ["std"] }
+playback = { path = "../playback" }
+# The system integration (`system` module): the app runtime, library model and view models.
+coverture-core = { path = "../core" }
+musikr = { path = "../musikr" }

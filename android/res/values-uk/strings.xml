@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-uk/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Відтворюється</string>
+    <string name="lbl_start_playback">Почати відтворення</string>
+    <string name="lng_widget">Перегляд і керування відтворенням музики</string>
+    <string name="def_playback">Музика не грає</string>
+    <string name="desc_change_repeat">Змінити режим повтору</string>
+    <string name="desc_no_cover">Обкладинка альбому</string>
+    <string name="desc_album_cover">Обкладинка альбому %s</string>
+    <string name="desc_play_pause">Відтворити/Зупинити</string>
+    <string name="desc_shuffle">Ввімкніть або вимкніть перемішування</string>
+    <string name="desc_skip_next">Перейти до наступної пісні</string>
+    <string name="desc_skip_prev">Перейти до попередньої пісні</string>
+    <string name="lbl_indexer">Завантаження музики</string>
+    <string name="lbl_indexing">Завантаження музики</string>
+    <string name="lng_indexing">Завантаження музичної бібліотеки…</string>
+    <string name="fmt_indexing">Завантаження музичної бібліотеки… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Моніторинг музичної бібліотеки</string>
+    <string name="lng_observing">Відстеження змін в музичній бібліотеці…</string>
+    <string name="lbl_queue">Черга</string>
+    <string name="lbl_shuffle_shortcut_short">Перемішати</string>
+    <string name="lbl_shuffle_shortcut_long">Перемішати все</string>
+    <string name="lng_tasker_start">Запускати auxio, використовуючи раніше збережений стан. Якщо збережений стан недоступний, усі пісні будуть перетасовані. відтворення розпочнеться негайно. \n \nПопередження: будьте обережні при керуванні цією службою, якщо ви закриєте її, а потім спробуєте використовувати знову, ви, ймовірно, призведе до збою застосунка.</string>
+    <string name="err_no_app">Не знайдено жодного застосунку, який би міг впоратися з цим завданням</string>
+    <string name="lbl_copied">Скопійовано</string>
+    <string name="lbl_all_songs">Всі пісні</string>
+    <string name="lbl_songs">Пісні</string>
+    <string name="lbl_albums">Альбоми</string>
+    <string name="lbl_artists">Виконавці</string>
+    <string name="lbl_genres">Жанри</string>
+    <string name="lbl_playlists">Списки відтворення</string>
+    <string name="lbl_more">Більше</string>
+    <string name="lbl_search">Пошук</string>
+</resources>

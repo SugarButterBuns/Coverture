@@ -1,0 +1,48 @@
+[package]
+name = "coverture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+# cdylib: libcoverture.so loaded by the generated Android stub classes.
+# rlib: used by the desktop development binary and the screenshot harness.
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "coverture-desktop"
+path = "src/main.rs"
+
+[[bin]]
+name = "coverture-screenshots"
+path = "src/bin/screenshots.rs"
+
+[dependencies]
+coverture-core = { path = "../core" }
+musikr = { path = "../musikr" }
+playback = { path = "../playback" }
+log = "0.4"
+# No backend on the library: Android provides its own platform (crates/android), the desktop
+# binary gets winit below, the screenshot harness uses a custom headless platform.
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
+# SVG decoding for the vector icons (resvg: pure Rust).
+i-slint-core = { version = "=1.19.1", default-features = false, features = ["svg"] }
+# Inflates the bundled gettext catalogs (stored deflated by build.rs). Same version flate2
+# already links in through lofty, so this adds no code to the library.
+miniz_oxide = "0.9"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit", "renderer-femtovg"] }
+png = "0.17"
+# The WASAPI output of DesktopPlatform (falls back to a silent sink without a device).
+coverture-core = { path = "../core", features = ["desktop-audio"] }
+# Test library generation (tagged audio files with covers) for the harness and tests.
+lofty = "0.26"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+coverture-android = { path = "../android" }
+
+[build-dependencies]
+slint-build = { version = "=1.19.1", default-features = false, features = ["compat-1-18"] }
+miniz_oxide = "0.9"

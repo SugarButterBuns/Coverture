@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Coverture: lockscreen player window (mirrors the original styles_coverture.xml). No
+    open/close animation and no preview window, so the player replaces the stock lock screen as
+    soon as it is drawn. Black window so nothing flashes behind the artwork; the system bars
+    always use light icons on it, regardless of day/night. The accent is applied at runtime.
+    showWhenLocked is set on the activity in the manifest (it is not a theme attribute).
+    values-v27/styles_coverture.xml adds the navigation-bar equivalent.
+    -->
+    <style name="Theme.Coverture.Lockscreen" parent="Theme.Auxio.App">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

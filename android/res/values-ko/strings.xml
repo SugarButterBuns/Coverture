@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-ko/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">지금 재생 중</string>
+    <string name="lbl_start_playback">재생 시작</string>
+    <string name="lng_widget">음악 재생 제어 및 상태 확인</string>
+    <string name="def_playback">재생 중인 음악 없음</string>
+    <string name="desc_change_repeat">반복 방식 변경</string>
+    <string name="desc_no_cover">앨범 커버</string>
+    <string name="desc_album_cover">%s의 앨범 커버</string>
+    <string name="desc_play_pause">재생 또는 일시중지</string>
+    <string name="desc_shuffle">무작위 재생 켜기 또는 끄기</string>
+    <string name="desc_skip_next">다음 곡으로 건너뛰기</string>
+    <string name="desc_skip_prev">마지막 곡으로 건너뛰기</string>
+    <string name="lbl_indexer">음악 불러오는 중</string>
+    <string name="lbl_indexing">음악 불러오는 중</string>
+    <string name="lng_indexing">음악 라이브러리 불러오는 중…</string>
+    <string name="fmt_indexing">음악 라이브러리를 불러오는 중… (%1$d/%2$d)</string>
+    <string name="lbl_observing">음악 라이브러리 모니터링 중</string>
+    <string name="lng_observing">음악 라이브러리 변경 사항 모니터링 중…</string>
+    <string name="lbl_queue">대기열</string>
+    <string name="lbl_shuffle_shortcut_short">무작위 재생</string>
+    <string name="lbl_shuffle_shortcut_long">모두 무작위 재생</string>
+    <string name="lng_tasker_start">이전에 저장된 상태에 따라 Auxio를 시작합니다. 저장된 상태가 없으면 모든 곡을 무작위 재생합니다. 재생은 즉시 시작됩니다. \n \n경고: 이 서비스는 주의하여 사용하세요. 서비스를 닫은 뒤 다시 사용하려고 할 경우 앱이 충돌할 수 있습니다.</string>
+    <string name="err_no_app">이 작업을 처리할 수 있는 앱을 찾을 수 없습니다.</string>
+    <string name="lbl_copied">복사했습니다.</string>
+    <string name="lbl_all_songs">모든 곡</string>
+    <string name="lbl_songs">곡</string>
+    <string name="lbl_albums">앨범</string>
+    <string name="lbl_artists">아티스트</string>
+    <string name="lbl_genres">장르</string>
+    <string name="lbl_playlists">재생 목록</string>
+    <string name="lbl_more">더 보기</string>
+    <string name="lbl_search">검색</string>
+</resources>

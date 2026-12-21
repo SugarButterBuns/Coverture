@@ -1,0 +1,716 @@
+// Playback UI: wavy seek bar (WavySlider/StyledSeekBar), the scaled playback button group,
+// the cover swiper with the stepper overlay, the playback bar and the playback panel.
+
+import { Theme, Type, Dims, Anim } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Shapes } from "shapes.slint";
+import { Str } from "generated/strings.slint";
+import { Txt, Icon, IconButton, ButtonStyle, StateLayer, MarqueeText, LinearProgress } from "basics.slint";
+import { CoverView } from "cover.slint";
+import { Toolbar } from "chrome.slint";
+import { PlaybackState, RepeatMode, BarAction, MusicType } from "../contract.slint";
+
+/// StyledSeekBar: WavySlider + position/duration labels.
+export component WavySeekBar inherits Rectangle {
+    in property <int> position-ds: PlaybackState.position-ds;
+    in property <int> duration-ds: PlaybackState.duration-ds;
+    in property <string> position-text: PlaybackState.position-text;
+    in property <string> duration-text: PlaybackState.duration-text;
+    in property <bool> wave: PlaybackState.playing;
+    in property <length> side-padding: 16px;
+    callback seek(int);
+    height: 48px + 16px;
+    property <bool> dragging: ta.pressed;
+    property <float> drag-frac;
+    property <float> frac: dragging ? drag-frac : (duration-ds > 0 ? clamp(position-ds / duration-ds, 0, 1) : 0);
+    // The track's rounded ends reach 2px past its first and last position.
+    property <length> track-x: side-padding - 2px;
+    property <length> track-w: root.width - 2 * track-x;
+    property <length> thumb-pos: track-x + track-w * frac;
+    property <length> gap: 6px;
+    property <length> active-end: max(track-x, thumb-pos - gap - 2px);
+    // Wave phase (progress_wave_speed: 20dp/s), amplitude ramp near the start (0..3%).
+    // 0.6 px per 30 ms tick of the window's animation clock (Anim.tick) = 20 px/s.
+    property <length> phase: mod(Anim.tick * 0.6px, 40px);
+    property <float> amp: root.wave ? clamp(frac / 0.03, 0, 1) : 0;
+    property <length> track-center: 24px;
+    // Height of the wave (build.rs: wave_path) at `x`.
+    pure function wave-y(x: length) -> length {
+        let half = mod(x / 20px, 1);
+        return (mod(x / 1px, 40) < 20 ? -12px : 12px) * half * (1 - half);
+    }
+    // Active track: straight line (paused) cross-faded with the wave (playing). Forced LTR.
+    if root.active-end > root.track-x: Rectangle {
+        x: root.track-x - 2px;
+        y: root.track-center - 8px;
+        width: root.active-end - root.track-x + 4px;
+        height: 16px;
+        Rectangle {
+            opacity: root.amp;
+            animate opacity { duration: Theme.anim-medium; }
+            Rectangle {
+                x: 2px;
+                width: parent.width - 4px;
+                clip: true;
+                // The wave over the whole track, drawn once into a texture that is then only moved:
+                // as a path, its 9000 vertices would be computed and uploaded again for every frame.
+                // (So nothing in here may depend on the position or the phase.)
+                Rectangle {
+                    cache-rendering-hint: true;
+                    x: -2px - root.phase;
+                    y: -2px;
+                    width: root.track-w + 44px;
+                    height: 20px;
+                    Path {
+                        // Slint fits the view box into the size minus the stroke width, so the size
+                        // has to be 4px larger for the wave to keep its scale.
+                        width: 100%;
+                        height: 100%;
+                        viewbox-x: 0;
+                        viewbox-y: -8;
+                        viewbox-width: (self.width - 4px) / 1px;
+                        viewbox-height: 16;
+                        clip: true;
+                        commands: Shapes.wave;
+                        stroke: Theme.palette.primary;
+                        stroke-width: 4px;
+                    }
+                }
+            }
+            // The wave's rounded ends.
+            for end in [0px, root.active-end - root.track-x]: Rectangle {
+                cache-rendering-hint: true;
+                x: end;
+                y: 6px + root.wave-y(root.phase + end);
+                width: 4px;
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.palette.primary;
+            }
+        }
+        Rectangle {
+            y: 6px;
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.palette.primary;
+            opacity: 1 - root.amp;
+            animate opacity { duration: Theme.anim-medium; }
+        }
+    }
+    // Everything that follows the position (5 times a second) but not the wave (33 times).
+    Rectangle {
+        cache-rendering-hint: true;
+        // Inactive track
+        Rectangle {
+            x: min(root.track-x + root.track-w + 2px, root.thumb-pos + root.gap);
+            y: root.track-center - 2px;
+            width: max(0px, root.track-x + root.track-w + 2px - self.x);
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.palette.secondary-container;
+        }
+        // Thumb (4 x 24, narrower while dragging)
+        Rectangle {
+            x: root.thumb-pos - self.width / 2;
+            y: root.track-center - 12px;
+            width: root.dragging ? 2px : 4px;
+            height: 24px;
+            border-radius: 2px;
+            background: Theme.palette.primary;
+        }
+        // Labels
+        Txt {
+            x: root.side-padding;
+            y: root.height - self.height - 4px;
+            text: root.dragging ? PlaybackState.format-ds(round(root.drag-frac * root.duration-ds)) : root.position-text;
+            style: Type.body-small;
+            color: root.dragging ? Theme.palette.primary : Theme.text-secondary;
+            horizontal-alignment: left;
+        }
+        Txt {
+            x: root.width - root.side-padding - self.width;
+            y: root.height - self.height - 4px;
+            text: root.duration-text;
+            style: Type.body-small;
+            color: Theme.text-secondary;
+            horizontal-alignment: right;
+        }
+    }
+    ta := TouchArea {
+        height: 48px;
+        y: 0;
+        enabled: root.duration-ds > 0;
+        function set-from(px: length) {
+            root.drag-frac = clamp((px - root.track-x) / root.track-w, 0, 1);
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                self.set-from(self.mouse-x);
+            } else if e.kind == PointerEventKind.up {
+                root.seek(round(root.drag-frac * root.duration-ds));
+            }
+        }
+        moved => { self.set-from(self.mouse-x); }
+    }
+}
+
+/// ScaledPlaybackButton: Material 3 expressive icon button whose shape morphs when checked.
+component PlaybackButton inherits Rectangle {
+    in property <image> icon;
+    in property <length> base-width;
+    in property <length> base-height;
+    in property <float> scale: 1;
+    /// 0 toggle (outlined), 1 skip (tonal), 2 play/pause (primary tonal, checked = playing)
+    in property <int> style;
+    in property <bool> checked;
+    in property <length> icon-size: 24px;
+    in property <string> accessible-name;
+    callback clicked();
+    width: base-width * scale;
+    height: base-height * scale;
+    border-radius: style == 2 ? (checked ? self.height * 0.29 : self.height / 2)
+        : style == 0 ? (checked ? self.height * 0.29 : self.height / 2)
+        : min(self.width, self.height) / 2;
+    background: style == 2 ? (checked ? Theme.palette.primary : Theme.palette.primary-container)
+        : style == 1 ? Theme.palette.secondary-container : Theme.palette.surface-container-low;
+    border-width: style == 0 ? 1px : 0px;
+    border-color: checked ? Theme.palette.primary : Theme.palette.outline;
+    accessible-role: button;
+    accessible-label: accessible-name;
+    accessible-checked: checked;
+    animate border-radius, background { duration: Theme.anim-medium; easing: ease-out; }
+    property <color> fg: style == 2 ? (checked ? Theme.palette.on-primary : Theme.palette.on-primary-container)
+        : style == 1 ? Theme.palette.on-secondary-container
+        : checked ? Theme.palette.primary : Theme.palette.on-surface-variant;
+    Icon {
+        source: root.icon;
+        width: root.icon-size * root.scale;
+        height: root.icon-size * root.scale;
+        tint: root.fg;
+    }
+    StateLayer {
+        border-radius: parent.border-radius;
+        pressed: ta.pressed;
+        hovered: ta.has-hover;
+        base: root.fg;
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+/// The five playback controls (repeat, prev, play/pause, next, shuffle), scaled to fit.
+export component PlaybackControls inherits Rectangle {
+    // Kept as a ready-made image: the seek bar's wave and scrolling titles redraw the window 33 times
+    // a second, the buttons only change when pressed.
+    cache-rendering-hint: true;
+    in property <length> spacing: 8px;
+    in property <bool> show-toggles: true;
+    property <length> natural: (show-toggles ? 56px * 2 + spacing * 2 : 0px) + 64px * 2 + 96px + spacing * 2;
+    // Positioned manually (no layout) so the scale can depend on the given size without loops.
+    property <float> scale: min(1, self.width / natural, self.height / 96px);
+    property <length> sp: spacing * scale;
+    property <length> x0: (self.width - natural * scale) / 2;
+    property <length> t-w: show-toggles ? 56px * scale + sp : 0px;
+    min-width: 0px;
+    preferred-width: natural;
+    height: 96px;
+    if root.show-toggles: PlaybackButton {
+        x: root.x0;
+        y: (root.height - self.height) / 2;
+        base-width: 56px;
+        base-height: 56px;
+        scale: root.scale;
+        style: 0;
+        checked: PlaybackState.repeat != RepeatMode.none;
+        icon: PlaybackState.repeat == RepeatMode.track ? Icons.repeat-one-24 : PlaybackState.repeat == RepeatMode.all ? Icons.repeat-on-24 : Icons.repeat-off-24;
+        accessible-name: Str.desc_change_repeat;
+        clicked => { PlaybackState.toggle-repeat(); }
+    }
+    PlaybackButton {
+        x: root.x0 + root.t-w;
+        y: (root.height - self.height) / 2;
+        base-width: 64px;
+        base-height: 96px;
+        scale: root.scale;
+        style: 1;
+        icon-size: 32px;
+        icon: Icons.skip-prev-24;
+        accessible-name: Str.desc_skip_prev;
+        clicked => { PlaybackState.prev(); }
+    }
+    PlaybackButton {
+        x: root.x0 + root.t-w + 64px * root.scale + root.sp;
+        y: (root.height - self.height) / 2;
+        base-width: 96px;
+        base-height: 96px;
+        scale: root.scale;
+        style: 2;
+        icon-size: 32px;
+        checked: PlaybackState.playing;
+        icon: PlaybackState.playing ? Icons.pause-24 : Icons.play-24;
+        accessible-name: Str.desc_play_pause;
+        clicked => { PlaybackState.play-pause(); }
+    }
+    PlaybackButton {
+        x: root.x0 + root.t-w + (64px + 96px) * root.scale + 2 * root.sp;
+        y: (root.height - self.height) / 2;
+        base-width: 64px;
+        base-height: 96px;
+        scale: root.scale;
+        style: 1;
+        icon-size: 32px;
+        icon: Icons.skip-next-24;
+        accessible-name: Str.desc_skip_next;
+        clicked => { PlaybackState.next(); }
+    }
+    if root.show-toggles: PlaybackButton {
+        x: root.x0 + root.t-w + (64px * 2 + 96px) * root.scale + 3 * root.sp;
+        y: (root.height - self.height) / 2;
+        base-width: 56px;
+        base-height: 56px;
+        scale: root.scale;
+        style: 0;
+        checked: PlaybackState.shuffled;
+        icon: PlaybackState.shuffled ? Icons.shuffle-on-24 : Icons.shuffle-off-24;
+        accessible-name: Str.desc_shuffle;
+        clicked => { PlaybackState.toggle-shuffle(); }
+    }
+}
+
+/// fragment_playback_bar: cover, title/artist, play/pause + secondary action, progress.
+export component PlaybackBar inherits Rectangle {
+    /// The top corners of the sheet behind the bar.
+    in property <length> corner;
+    callback clicked();
+    height: Dims.bar-height + Dims.bar-progress-height;
+    property <length> content-y: (Dims.bar-height - 48px) / 2;
+    property <length> controls-w: 4px + 48px + 48px;
+    StateLayer {
+        border-top-left-radius: root.corner;
+        border-top-right-radius: root.corner;
+        pressed: ta.pressed;
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    CoverView {
+        x: Theme.mx(8px, 48px, root.width);
+        y: root.content-y;
+        cover: PlaybackState.cover;
+        type: MusicType.song;
+        show-indicator: false;
+        corner: Theme.cover-corner-small;
+        icon-size: 24px;
+    }
+    VerticalLayout {
+        x: Theme.mx(8px + 48px + 8px, self.width, root.width);
+        y: 8px;
+        height: Dims.bar-height - 16px;
+        width: root.width - 64px - root.controls-w - 4px - 4px;
+        alignment: center;
+        MarqueeText {
+            text: PlaybackState.title;
+            style: Type.label-large-em;
+        }
+        MarqueeText {
+            text: PlaybackState.artist;
+            style: Type.body-small;
+            text-color: Theme.text-secondary;
+        }
+    }
+    // Forced LTR, like ForcedLTRFrameLayout.
+    HorizontalLayout {
+        cache-rendering-hint: true;
+        x: Theme.rtl ? 4px : root.width - 4px - self.width;
+        y: root.content-y;
+        height: 48px;
+        width: root.controls-w - 4px;
+        IconButton {
+            icon: PlaybackState.playing ? Icons.pause-24 : Icons.play-24;
+            container-width: 40px;
+            container-height: 40px;
+            radius: PlaybackState.playing ? 12px : 20px;
+            container-color: PlaybackState.playing ? Theme.palette.primary : Theme.palette.primary-container;
+            icon-color: PlaybackState.playing ? Theme.palette.on-primary : Theme.palette.on-primary-container;
+            accessible-name: Str.desc_play_pause;
+            clicked => { PlaybackState.play-pause(); }
+        }
+        IconButton {
+            kind: ButtonStyle.outlined;
+            checkable: PlaybackState.bar-action != BarAction.next;
+            checked: PlaybackState.bar-action == BarAction.repeat ? PlaybackState.repeat != RepeatMode.none
+                : PlaybackState.bar-action == BarAction.shuffle ? PlaybackState.shuffled : false;
+            radius: self.checked ? 12px : 20px;
+            icon: PlaybackState.bar-action == BarAction.repeat
+                ? (PlaybackState.repeat == RepeatMode.track ? Icons.repeat-one-24 : PlaybackState.repeat == RepeatMode.all ? Icons.repeat-on-24 : Icons.repeat-off-24)
+                : PlaybackState.bar-action == BarAction.shuffle ? (PlaybackState.shuffled ? Icons.shuffle-on-24 : Icons.shuffle-off-24)
+                : Icons.skip-next-24;
+            clicked => {
+                if PlaybackState.bar-action == BarAction.repeat {
+                    PlaybackState.toggle-repeat();
+                } else if PlaybackState.bar-action == BarAction.shuffle {
+                    PlaybackState.toggle-shuffle();
+                } else {
+                    PlaybackState.next();
+                }
+            }
+        }
+    }
+    LinearProgress {
+        x: 8px;
+        y: root.height - 4px;
+        width: root.width - 16px;
+        progress: PlaybackState.duration-ds > 0 ? PlaybackState.position-ds / PlaybackState.duration-ds : 0;
+    }
+}
+
+/// playback/ui/swiper (CoverPagerAdapter + CarouselTransformer) and the stepper overlay
+/// (playback/ui/stepper: double tap left/right to rewind/fast-forward).
+export component CoverSwiper inherits Rectangle {
+    in property <length> corner: Theme.cover-corner-xl;
+    /// Finger offset (positive = towards the previous song), animated when settling.
+    property <length> drag: 0px;
+    property <bool> settle-animated: false;
+    animate drag {
+        duration: root.settle-animated ? 260ms : 0ms;
+        easing: ease-out;
+    }
+    /// A committed swipe (-1 prev, 1 next) waiting for the new song's covers.
+    property <int> pending: 0;
+    /// The pending swipe was sent to Rust (settle animation over): only then can a cover or
+    /// title change be the new song's.
+    property <bool> sent: false;
+    property <int> step-dir: 0;
+    property <int> step-count: 0;
+
+    // CarouselTransformer: both visible pages stay pinned at x = 0 and are masked instead of
+    // moved. `p` is how far the left page is outset (0 = fully shown, 1 = gone); the gap between
+    // the masks grows over the first 18% of the swipe and shrinks over the last 18%, so it
+    // appears and disappears continuously.
+    property <float> frac: max(-1, min(1, root.width > 0 ? root.drag / root.width : 0));
+    property <float> p: root.frac < 0 ? -root.frac : root.frac > 0 ? 1 - root.frac : 0;
+    property <length> gap: root.p < 0.18 ? root.width * 0.08 * root.p / 0.18
+        : root.p > 0.82 ? root.width * 0.08 * (1 - root.p) / 0.18
+        : root.width * 0.08;
+    property <float> reveal: max(0, min(1, (root.p - 0.18) / 0.64));
+    property <length> incoming-w: (root.width - root.gap) * root.reveal;
+    property <length> outgoing-w: root.width - root.gap - root.incoming-w;
+    // Swiping towards the previous song shows prev | current, otherwise current | next.
+    property <image> left-cover: root.frac > 0 ? PlaybackState.prev-cover : PlaybackState.cover;
+    property <image> right-cover: root.frac > 0 ? PlaybackState.cover : PlaybackState.next-cover;
+
+    // The new song's covers arrived: drop back to the resting position in the same frame.
+    property <image> shown-cover: PlaybackState.cover;
+    property <string> shown-title: PlaybackState.title;
+    changed shown-cover => { root.finish-swipe(); }
+    changed shown-title => { root.finish-swipe(); }
+    function finish-swipe() {
+        if root.pending != 0 && root.sent {
+            root.settle-animated = false;
+            root.drag = 0px;
+            root.pending = 0;
+            root.sent = false;
+            settle-fallback.running = false;
+        }
+    }
+
+    clip: true;
+    accessible-role: image;
+    if root.outgoing-w > 0px: Rectangle {
+        x: 0;
+        width: root.outgoing-w;
+        height: root.height;
+        clip: true;
+        border-radius: root.corner;
+        CoverView {
+            // Internal page parallax: content follows the mask's centre at 20%.
+            x: (root.outgoing-w / 2 - root.width / 2) * 0.2;
+            width: root.width;
+            height: root.height;
+            cover: root.left-cover;
+            corner: root.corner;
+            show-indicator: false;
+            icon-size: root.width / 4;
+        }
+    }
+    if root.incoming-w > 0px: Rectangle {
+        x: root.width - root.incoming-w;
+        width: root.incoming-w;
+        height: root.height;
+        clip: true;
+        border-radius: root.corner;
+        CoverView {
+            x: -(root.width - root.incoming-w) + (root.width / 2 - root.incoming-w / 2) * 0.2;
+            width: root.width;
+            height: root.height;
+            cover: root.right-cover;
+            corner: root.corner;
+            show-indicator: false;
+            icon-size: root.width / 4;
+        }
+    }
+    // Stepper overlay: circular clip tap + triangles + "10 seconds".
+    if root.step-dir != 0: Rectangle {
+        x: root.step-dir < 0 ? 0px : root.width / 2;
+        width: root.width / 2;
+        clip: true;
+        Rectangle {
+            x: root.step-dir < 0 ? -root.width * 0.3 : 0px;
+            width: root.width * 0.8;
+            height: root.height * 1.4;
+            y: -root.height * 0.2;
+            border-radius: self.height / 2;
+            background: #00000040;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            HorizontalLayout {
+                alignment: center;
+                for i in 3: Icon {
+                    source: Icons.play-seek-triangle;
+                    width: 16px;
+                    height: 16px;
+                    tint: white;
+                    transform-rotation: root.step-dir < 0 ? 180deg : 0deg;
+                }
+            }
+            Txt {
+                text: Str.fmt_seconds(root.step-count * 10);
+                style: Type.label-large-em;
+                color: white;
+                horizontal-alignment: center;
+            }
+        }
+    }
+    step-timer := Timer {
+        interval: 900ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.step-dir = 0;
+            root.step-count = 0;
+        }
+    }
+    // Settle animation finished: commit the swipe, then wait for the covers (see finish-swipe).
+    settle-done := Timer {
+        interval: 280ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.sent = true;
+            if root.pending > 0 {
+                PlaybackState.swipe-next();
+            } else if root.pending < 0 {
+                PlaybackState.swipe-prev();
+            }
+            settle-fallback.running = true;
+        }
+    }
+    // Same covers and title (e.g. a repeated song): nothing changes, so reset anyway.
+    settle-fallback := Timer {
+        interval: 500ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.pending = 1;
+            root.finish-swipe();
+        }
+    }
+    TouchArea {
+        enabled: root.pending == 0;
+        // Last move sample, for a ViewPager-like fling (commit on a quick flick, otherwise
+        // snap to the nearer page).
+        property <length> last-x;
+        property <duration> last-t;
+        property <float> velocity; // px per ms, signed
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.settle-animated = false;
+                self.velocity = 0;
+                self.last-x = self.mouse-x;
+                self.last-t = animation-tick();
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                let fling = e.kind == PointerEventKind.up && abs(root.drag) > 16px && abs(self.velocity) > 0.5
+                    && (self.velocity > 0) == (root.drag > 0px);
+                let commit = e.kind == PointerEventKind.up && (abs(root.drag) > root.width * 0.5 || fling);
+                root.settle-animated = true;
+                if commit && root.drag > 0px && PlaybackState.has-prev {
+                    root.pending = -1;
+                    root.drag = root.width;
+                    settle-done.running = true;
+                } else if commit && root.drag < 0px && PlaybackState.has-next {
+                    root.pending = 1;
+                    root.drag = -root.width;
+                    settle-done.running = true;
+                } else {
+                    root.drag = 0px;
+                }
+            }
+        }
+        moved => {
+            let t = animation-tick();
+            if t > self.last-t {
+                self.velocity = (self.mouse-x - self.last-x) / 1px / ((t - self.last-t) / 1ms);
+            }
+            self.last-x = self.mouse-x;
+            self.last-t = t;
+            let d = self.mouse-x - self.pressed-x;
+            // Like ViewPager2: no page to swipe to means no movement.
+            root.drag = (d > 0 && !PlaybackState.has-prev) || (d < 0 && !PlaybackState.has-next) ? 0px : d;
+        }
+        double-clicked => {
+            let dir = self.mouse-x < root.width / 2 ? -1 : 1;
+            if root.step-dir == dir {
+                root.step-count += 1;
+            } else {
+                root.step-dir = dir;
+                root.step-count = 1;
+            }
+            PlaybackState.step(dir * 10);
+            step-timer.running = false;
+            step-timer.running = true;
+        }
+    }
+}
+
+/// fragment_playback_panel (+ h360dp / h520dp variants, chosen by the available height).
+export component PlaybackPanel inherits Rectangle {
+    callback collapse();
+    in property <length> bottom-reserved: 0px; // queue handle height
+    property <bool> tall: root.height >= 520px + root.bottom-reserved;
+    property <bool> medium: !tall && root.height >= 360px;
+    toolbar := Toolbar {
+        cache-rendering-hint: true;
+        y: 0;
+        width: root.width;
+        has-nav: true;
+        nav-icon: Icons.down-24;
+        centered: true;
+        title: Str.lbl_playback;
+        subtitle: PlaybackState.parent-name != "" ? PlaybackState.parent-name : Str.lbl_all_songs;
+        title-style: Type.label-large-em;
+        subtitle-style: Type.body-small;
+        actions: PlaybackState.has-equalizer ? [{ id: "equalizer", icon: Icons.config-24, label: Str.lbl_equalizer }] : [];
+        nav-clicked => { root.collapse(); }
+        action(id) => { PlaybackState.open-equalizer(); }
+    }
+    property <length> content-h: root.height - toolbar.height - root.bottom-reserved;
+
+    // Portrait (layout-h520dp)
+    if root.tall: VerticalLayout {
+        y: toolbar.height;
+        height: root.content-h;
+        padding-bottom: 16px;
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 120px;
+            CoverSwiper {
+                property <length> size: min(parent.width - 32px, parent.height - 32px);
+                width: self.size;
+                height: self.size;
+                x: (parent.width - self.size) / 2;
+                y: max(16px, (parent.height - self.size) / 2);
+            }
+        }
+        Rectangle {
+            height: info.preferred-height;
+            info := VerticalLayout {
+                x: Theme.mx(16px, self.width, root.width);
+                width: root.width - 16px - 16px - 48px - 4px;
+                cache-rendering-hint: !title-text.scrolling && !artist-text.scrolling && !album-text.scrolling;
+                title-text := MarqueeText {
+                    height: self.style.line; text: PlaybackState.title; style: Type.title-large-em; }
+                artist-text := MarqueeText {
+                    height: self.style.line; text: PlaybackState.artist; style: Type.body-large; text-color: Theme.text-secondary; }
+                album-text := MarqueeText {
+                    height: self.style.line; text: PlaybackState.album; style: Type.body-large; text-color: Theme.text-secondary; }
+            }
+            IconButton {
+                cache-rendering-hint: true;
+                x: Theme.mx(root.width - 16px - 48px, 48px, root.width);
+                y: (parent.height - self.height) / 2;
+                icon: Icons.more-24;
+                accessible-name: Str.lbl_more;
+                clicked => { PlaybackState.open-menu(); }
+            }
+        }
+        WavySeekBar {
+            seek(ds) => { PlaybackState.seek(ds); }
+        }
+        Rectangle {
+            height: 96px;
+            PlaybackControls {
+                width: min(parent.width - 32px, 400px);
+            }
+        }
+    }
+
+    // Landscape-ish (layout-h360dp): cover left, info right, seek bar + controls below.
+    if root.medium: Rectangle {
+        y: toolbar.height;
+        height: root.content-h;
+        property <length> controls-h: 96px * min(1, (root.width - 24px) / 400px);
+        property <length> bottom-h: 68px + self.controls-h + 16px;
+        property <length> cover-size: max(0px, self.height - self.bottom-h - 16px);
+        CoverSwiper {
+            x: Theme.mx(16px, self.width, root.width);
+            y: 16px;
+            width: parent.cover-size;
+            height: parent.cover-size;
+        }
+        VerticalLayout {
+            x: Theme.mx(16px + parent.cover-size + 16px, self.width, root.width);
+            y: 16px;
+            height: parent.cover-size;
+            width: root.width - parent.cover-size - 32px - 12px - 48px - 12px;
+            alignment: center;
+            MarqueeText { text: PlaybackState.title; style: Type.title-large-em; }
+            MarqueeText { text: PlaybackState.artist; style: Type.body-large; text-color: Theme.text-secondary; }
+            MarqueeText { text: PlaybackState.album; style: Type.body-large; text-color: Theme.text-secondary; }
+        }
+        IconButton {
+            x: Theme.mx(root.width - 12px - 48px, 48px, root.width);
+            y: 16px + (parent.cover-size - self.height) / 2;
+            icon: Icons.more-24;
+            clicked => { PlaybackState.open-menu(); }
+        }
+        WavySeekBar {
+            y: parent.height - parent.bottom-h;
+            width: root.width;
+            seek(ds) => { PlaybackState.seek(ds); }
+        }
+        PlaybackControls {
+            x: 12px;
+            width: root.width - 24px;
+            y: parent.height - parent.controls-h - 16px;
+            height: parent.controls-h;
+        }
+    }
+
+    // Very short (default layout): cover left, info + controls right, no seek bar.
+    if !root.tall && !root.medium: Rectangle {
+        y: toolbar.height;
+        height: root.content-h;
+        property <length> cover-size: max(0px, self.height - 16px);
+        CoverSwiper {
+            x: Theme.mx(16px, self.width, root.width);
+            y: 8px;
+            width: parent.cover-size;
+            height: parent.cover-size;
+        }
+        VerticalLayout {
+            x: Theme.mx(16px + parent.cover-size + 16px, self.width, root.width);
+            width: root.width - parent.cover-size - 48px;
+            alignment: center;
+            spacing: 4px;
+            MarqueeText { text: PlaybackState.title; style: Type.label-large-em; }
+            MarqueeText { text: PlaybackState.artist; style: Type.body-small; text-color: Theme.text-secondary; }
+            PlaybackControls {
+                height: min(96px, root.content-h - 60px);
+                spacing: 4px;
+            }
+        }
+    }
+}

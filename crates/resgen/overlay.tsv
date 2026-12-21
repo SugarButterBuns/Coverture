@@ -1,0 +1,58 @@
+# Translations for strings Coverture 1.0 shipped in English only. `resgen strings` merges these
+# into the matching locale (by gettext directory name) on top of the original app's res/values-*.
+# Region variants (ar_IQ, pt_BR, ...) inherit their parent language unless listed here.
+# Format: <language>\t<string name>\t<text>
+ar	lbl_lockscreen_unlock	اسحب لأعلى لإلغاء القفل
+az	lbl_lockscreen_unlock	Kilidi açmaq üçün yuxarı sürüşdürün
+be	lbl_lockscreen_unlock	Правядзіце ўверх, каб разблакіраваць
+bg	lbl_lockscreen_unlock	Плъзнете нагоре, за да отключите
+bqi	lbl_lockscreen_unlock	سی وا کردن قفل، وا بالا بکشین
+cs	lbl_lockscreen_unlock	Přejetím nahoru odemknete
+cy	lbl_lockscreen_unlock	Llithro i fyny i ddatgloi
+da	lbl_lockscreen_unlock	Stryg opad for at låse op
+de	lbl_lockscreen_unlock	Zum Entsperren nach oben wischen
+el	lbl_lockscreen_unlock	Σύρετε προς τα πάνω για ξεκλείδωμα
+es	lbl_lockscreen_unlock	Desliza hacia arriba para desbloquear
+et	lbl_lockscreen_unlock	Avamiseks pühkige üles
+fa	lbl_lockscreen_unlock	برای باز کردن قفل، به بالا بکشید
+fi	lbl_lockscreen_unlock	Avaa lukitus pyyhkäisemällä ylös
+fil	lbl_lockscreen_unlock	Mag-swipe pataas para i-unlock
+fr	lbl_lockscreen_unlock	Balayez vers le haut pour déverrouiller
+gl	lbl_lockscreen_unlock	Pasa o dedo cara arriba para desbloquear
+he	lbl_lockscreen_unlock	יש להחליק למעלה כדי לבטל את הנעילה
+hi	lbl_lockscreen_unlock	अनलॉक करने के लिए ऊपर की ओर स्वाइप करें
+hr	lbl_lockscreen_unlock	Prijeđite prstom prema gore za otključavanje
+hu	lbl_lockscreen_unlock	Csúsztassa felfelé a feloldáshoz
+ia	lbl_lockscreen_unlock	Glissa in alto pro disblocar
+id	lbl_lockscreen_unlock	Geser ke atas untuk membuka kunci
+it	lbl_lockscreen_unlock	Scorri verso l'alto per sbloccare
+ja	lbl_lockscreen_unlock	上にスワイプしてロックを解除
+ka	lbl_lockscreen_unlock	გასახსნელად გადაფურცლეთ ზემოთ
+ko	lbl_lockscreen_unlock	위로 스와이프하여 잠금 해제
+lo	lbl_lockscreen_unlock	ປັດຂຶ້ນເພື່ອປົດລັອກ
+lt	lbl_lockscreen_unlock	Perbraukite aukštyn, kad atrakintumėte
+lv	lbl_lockscreen_unlock	Velciet augšup, lai atbloķētu
+ml	lbl_lockscreen_unlock	അൺലോക്ക് ചെയ്യാൻ മുകളിലേക്ക് സ്വൈപ്പ് ചെയ്യുക
+mr	lbl_lockscreen_unlock	अनलॉक करण्यासाठी वर स्वाइप करा
+nb_NO	lbl_lockscreen_unlock	Sveip opp for å låse opp
+ne	lbl_lockscreen_unlock	अनलक गर्न माथितिर स्वाइप गर्नुहोस्
+nl	lbl_lockscreen_unlock	Veeg omhoog om te ontgrendelen
+nn	lbl_lockscreen_unlock	Sveip opp for å låse opp
+or	lbl_lockscreen_unlock	ଅନଲକ୍ କରିବା ପାଇଁ ଉପରକୁ ସ୍ୱାଇପ୍ କରନ୍ତୁ
+pa	lbl_lockscreen_unlock	ਅਣਲਾਕ ਕਰਨ ਲਈ ਉੱਪਰ ਵੱਲ ਸਵਾਈਪ ਕਰੋ
+pl	lbl_lockscreen_unlock	Przesuń w górę, aby odblokować
+pt	lbl_lockscreen_unlock	Deslize para cima para desbloquear
+ro	lbl_lockscreen_unlock	Glisați în sus pentru a debloca
+ru	lbl_lockscreen_unlock	Проведите вверх, чтобы разблокировать
+sk	lbl_lockscreen_unlock	Odomknite potiahnutím nahor
+sl	lbl_lockscreen_unlock	Povlecite navzgor za odklepanje
+sq	lbl_lockscreen_unlock	Rrëshqit lart për ta shkyçur
+sr	lbl_lockscreen_unlock	Превуците нагоре да бисте откључали
+sv	lbl_lockscreen_unlock	Svep uppåt för att låsa upp
+ta	lbl_lockscreen_unlock	அன்லாக் செய்ய மேலே ஸ்வைப் செய்யவும்
+th	lbl_lockscreen_unlock	ปัดขึ้นเพื่อปลดล็อก
+tr	lbl_lockscreen_unlock	Kilidi açmak için yukarı kaydırın
+uk	lbl_lockscreen_unlock	Проведіть угору, щоб розблокувати
+vi	lbl_lockscreen_unlock	Vuốt lên để mở khóa
+zh_CN	lbl_lockscreen_unlock	向上滑动即可解锁
+zh_TW	lbl_lockscreen_unlock	向上滑動即可解鎖

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-nb-rNO/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Spilles nå</string>
+    <string name="lbl_start_playback">Begynn avspilling</string>
+    <string name="lng_widget">Vis og kontroller musikkavspilling</string>
+    <string name="def_playback">Ingen musikk spilles</string>
+    <string name="desc_change_repeat">Endre gjentagelsesmodus</string>
+    <string name="desc_no_cover">Albumomslag</string>
+    <string name="desc_album_cover">Albumomslag for %s</string>
+    <string name="desc_play_pause">Spill av eller pause</string>
+    <string name="desc_shuffle">Skru omstokking på eller av</string>
+    <string name="desc_skip_next">Hopp til neste spor</string>
+    <string name="desc_skip_prev">Hopp til siste spor</string>
+    <string name="lbl_indexer">Musikk lastes inn</string>
+    <string name="lbl_indexing">Laster inn musikk</string>
+    <string name="lng_indexing">Laster inn musikkbiblioteket ditt …</string>
+    <string name="fmt_indexing">Laster inn musikkbiblioteket ditt … (%1$d/%2$d)</string>
+    <string name="lbl_observing">Holder øye med musikkbiblioteket</string>
+    <string name="lng_observing">Holder øye med endringer i musikkbiblioteket ditt …</string>
+    <string name="lbl_queue">Kø</string>
+    <string name="lbl_shuffle_shortcut_short">Omstokk</string>
+    <string name="lbl_shuffle_shortcut_long">Omstokk alle</string>
+    <string name="lng_tasker_start">Begynner Auxio med den forrige lagrede tilstanden. Dersom ingen lagrede tilstand er tilgjengelig, skal sangene omstokkes. Avspilling begynner med én gang.\n\nADVARSEL: Vær varsom med å kontrollere denne tjenesten, hvis du lukker den og så prøver å bruke den igjen, skal det nok få appen til å krasje.</string>
+    <string name="err_no_app">Installer et program som kan utføre denne handlingen først</string>
+    <string name="lbl_copied">Kopiert</string>
+    <string name="lbl_all_songs">Alle spor</string>
+    <string name="lbl_songs">Spor</string>
+    <string name="lbl_albums">Album</string>
+    <string name="lbl_artists">Artister</string>
+    <string name="lbl_genres">Sjangrer</string>
+    <string name="lbl_playlists">Spillelister</string>
+    <string name="lbl_more">Mer</string>
+    <string name="lbl_search">Søk</string>
+</resources>

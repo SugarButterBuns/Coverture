@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-ta/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">இப்போது விளையாடுகிறது</string>
+    <string name="lbl_start_playback">பிளேபேக்கைத் தொடங்குங்கள்</string>
+    <string name="lng_widget">இசை பின்னணியைக் காணவும் கட்டுப்படுத்தவும்</string>
+    <string name="def_playback">இசை இல்லை</string>
+    <string name="desc_change_repeat">மீண்டும் பயன்முறையை மாற்றவும்</string>
+    <string name="desc_no_cover">ஆல்பம் கவர்</string>
+    <string name="desc_album_cover">%s ஆல்பம் கவர்</string>
+    <string name="desc_play_pause">விளையாடுங்கள் அல்லது இடைநிறுத்தம்</string>
+    <string name="desc_shuffle">கலக்கலை ஆன் அல்லது ஆஃப் செய்யுங்கள்</string>
+    <string name="desc_skip_next">அடுத்த பாடலுக்குச் செல்லுங்கள்</string>
+    <string name="desc_skip_prev">கடைசி பாடலுக்குச் செல்லுங்கள்</string>
+    <string name="lbl_indexer">இசை ஏற்றுதல்</string>
+    <string name="lbl_indexing">இசையை ஏற்றுகிறது</string>
+    <string name="lng_indexing">உங்கள் இசை நூலகத்தை ஏற்றுகிறது…</string>
+    <string name="fmt_indexing">உங்கள் இசை நூலகத்தை ஏற்றுகிறது… (%1$d/%2$d)</string>
+    <string name="lbl_observing">கண்காணிப்பு இசை நூலகம்</string>
+    <string name="lng_observing">மாற்றங்களுக்காக உங்கள் இசை நூலகத்தை கண்காணித்தல்…</string>
+    <string name="lbl_queue">வரிசை</string>
+    <string name="lbl_shuffle_shortcut_short">கலக்கு</string>
+    <string name="lbl_shuffle_shortcut_long">அனைத்தையும் மாற்றவும்</string>
+    <string name="lng_tasker_start">முன்னர் சேமிக்கப்பட்ட நிலையைப் பயன்படுத்தி ஆக்சியோவைத் தொடங்குகிறது. சேமிக்கப்பட்ட நிலை எதுவும் கிடைக்கவில்லை என்றால், எல்லா பாடல்களும் மாற்றப்படும். பிளேபேக் உடனடியாக தொடங்கும்.\n\n எச்சரிக்கை: இந்த சேவையை கட்டுப்படுத்துவதில் கவனமாக இருங்கள், நீங்கள் அதை மூடிவிட்டு அதை மீண்டும் பயன்படுத்த முயற்சித்தால், நீங்கள் பயன்பாட்டை செயலிழக்கச் செய்வீர்கள்.</string>
+    <string name="err_no_app">இந்த பணியைக் கையாளக்கூடிய எந்த பயன்பாடும் கிடைக்கவில்லை</string>
+    <string name="lbl_copied">நகலெடுக்கப்பட்டது</string>
+    <string name="lbl_all_songs">அனைத்து பாடல்களும்</string>
+    <string name="lbl_songs">பாடல்கள்</string>
+    <string name="lbl_albums">ஆல்பம்</string>
+    <string name="lbl_artists">கலைஞர்கள்</string>
+    <string name="lbl_genres">வகைகள்</string>
+    <string name="lbl_playlists">பிளேலிச்ட்கள்</string>
+    <string name="lbl_more">மேலும்</string>
+    <string name="lbl_search">தேடல்</string>
+</resources>

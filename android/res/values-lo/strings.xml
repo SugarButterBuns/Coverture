@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-lo/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">ກຳລັງຫຼິ້ນ</string>
+    <string name="lbl_start_playback">ເລີ່ມຫຼິ້ນ</string>
+    <string name="lng_widget">ເບິ່ງ ແລະ ຄວບຄຸມການຫຼິ້ນເພງ</string>
+    <string name="def_playback">ບໍ່ມີການຫຼິ້ນເພງ</string>
+    <string name="desc_change_repeat">ປ່ຽນໂໝດຫຼິ້ນຊ້ຳ</string>
+    <string name="desc_no_cover">ໜ້າປົກອາລະບໍາ</string>
+    <string name="desc_album_cover">ໜ້າປົກອາລະບໍາສຳລັບ %s</string>
+    <string name="desc_play_pause">ຫຼິ້ນ ຫຼື ຢຸດ</string>
+    <string name="desc_shuffle">ເປີດ ຫຼື ປິດການສຸ່ມ</string>
+    <string name="desc_skip_next">ຂ້າມໄປເພງຖັດໄປ</string>
+    <string name="desc_skip_prev">ກັບໄປເພງກ່ອນໜ້າ</string>
+    <string name="lbl_indexer">ກຳລັງໂຫຼດເພງ</string>
+    <string name="lbl_indexing">ກຳລັງໂຫຼດເພງ</string>
+    <string name="lng_indexing">ກຳລັງໂຫຼດຄັງເພງຂອງທ່ານ…</string>
+    <string name="fmt_indexing">ກຳລັງໂຫຼດຄັງເພງຂອງທ່ານ… (%1$d/%2$d)</string>
+    <string name="lbl_observing">ກຳລັງກວດສອບຄັງເພງ</string>
+    <string name="lng_observing">ກຳລັງກວດສອບການປ່ຽນແປງໃນຄັງເພງຂອງທ່ານ…</string>
+    <string name="lbl_queue">ຄິວ</string>
+    <string name="lbl_shuffle_shortcut_short">ສຸ່ມ</string>
+    <string name="lbl_shuffle_shortcut_long">ສຸ່ມທັງໝົດ</string>
+    <string name="lng_tasker_start">ເລີ່ມ Auxio ໂດຍໃຊ້ສະຖານະທີ່ບັນທຶກໄວ້ກ່ອນໜ້ານີ້. ຖ້າບໍ່ມີສະຖານະທີ່ບັນທຶກໄວ້, ເພງທັງໝົດຈະຖືກສຸ່ມ. ການຫຼິ້ນຈະເລີ່ມທັນທີ. \n\nຄຳເຕືອນ: ກະລຸນາລະມັດລະວັງໃນການຄວບຄຸມບໍລິການນີ້, ຖ້າທ່ານປິດມັນແລ້ວພະຍາຍາມໃຊ້ມັນອີກຄັ້ງ, ແອັບອາດຈະຂັດຂ້ອງ.</string>
+    <string name="err_no_app">ບໍ່ພົບແອັບທີ່ສາມາດຈັດການວຽກນີ້ໄດ້</string>
+    <string name="lbl_copied">ຄັດລອກແລ້ວ</string>
+    <string name="err_share_failed">ບໍ່ສາມາດແບ່ງປັນສິ່ງນີ້ໄດ້</string>
+    <string name="err_share_too_large">ໄຟລ໌ນີ້ໃຫຍ່ເກີນໄປທີ່ຈະແບ່ງປັນ</string>
+    <string name="lbl_all_songs">ເພງທັງໝົດ</string>
+    <string name="lbl_songs">ເພງ</string>
+    <string name="lbl_albums">ອາລະບໍາ</string>
+    <string name="lbl_artists">ສິນລະປິນ</string>
+    <string name="lbl_genres">ແນວເພງ</string>
+    <string name="lbl_playlists">ລາຍການເພງ</string>
+    <string name="lbl_more">ເພີ່ມເຕີມ</string>
+    <string name="lbl_search">ຄົ້ນຫາ</string>
+</resources>

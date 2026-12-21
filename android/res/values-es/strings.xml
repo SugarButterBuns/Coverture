@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-es/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">En reproducción</string>
+    <string name="lbl_start_playback">Iniciar reproducción</string>
+    <string name="lng_widget">Ver y controlar la reproducción musical</string>
+    <string name="def_playback">Sin música en reproducción</string>
+    <string name="desc_change_repeat">Cambiar modo de repetición</string>
+    <string name="desc_no_cover">Carátula de álbum</string>
+    <string name="desc_album_cover">Carátula de álbum para %s</string>
+    <string name="desc_play_pause">Reproducir o pausar</string>
+    <string name="desc_shuffle">Activar o desactivar mezcla</string>
+    <string name="desc_skip_next">Saltar a la siguiente canción</string>
+    <string name="desc_skip_prev">Saltar a la última canción</string>
+    <string name="lbl_indexer">Música cargando</string>
+    <string name="lbl_indexing">Cargando música</string>
+    <string name="lng_indexing">Cargando la fonoteca…</string>
+    <string name="fmt_indexing">Cargando tu biblioteca de música… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Monitorizando la fonoteca</string>
+    <string name="lng_observing">Monitorizando cambios en la fonoteca…</string>
+    <string name="lbl_queue">Cola</string>
+    <string name="lbl_shuffle_shortcut_short">Mezclar</string>
+    <string name="lbl_shuffle_shortcut_long">Mezclar todo</string>
+    <string name="lng_tasker_start">Inicia Auxio utilizando el estado previamente guardado. Si no hay ningún estado guardado, todas las canciones se reproducirán aleatoriamente. La reproducción comenzará inmediatamente. \n \nADVERTENCIA: Ten cuidado al controlar este servicio, si lo cierras y luego intentas usarlo de nuevo, probablemente se bloqueará la aplicación.</string>
+    <string name="err_no_app">No se encontró ninguna aplicación que pueda manejar esta tarea</string>
+    <string name="lbl_copied">Copiado</string>
+    <string name="lbl_all_songs">Todas las canciones</string>
+    <string name="lbl_songs">Canciones</string>
+    <string name="lbl_albums">Álbumes</string>
+    <string name="lbl_artists">Artistas</string>
+    <string name="lbl_genres">Géneros</string>
+    <string name="lbl_playlists">Listas de reproducción</string>
+    <string name="lbl_more">Más</string>
+    <string name="lbl_search">Buscar</string>
+</resources>

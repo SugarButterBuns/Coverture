@@ -1,0 +1,132 @@
+// image/CoverView.kt: cover image with rounded shape (round mode), placeholder icon,
+// playing indicator (animated bars on primary container) and the selection check badge.
+
+import { Theme, Dims, Anim } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Icon } from "basics.slint";
+import { MusicType } from "../contract.slint";
+
+/// The animated playing indicator (ic_playing_indicator_24): three bars on a 24-unit grid, standing
+/// on y = 20. Drawn as rectangles instead of one image per frame: each new tinted image costs a
+/// texture and a framebuffer, 33 times a second.
+component PlayingBars inherits Rectangle {
+    in property <color> tint;
+    // Off screen, a clipped element's children are not visited, so their ticks don't redraw the window.
+    clip: true;
+    // Bar heights in each of the 30 frames.
+    property <[int]> left: [8, 9, 10, 11, 9, 10, 11, 12, 13, 14, 15, 15, 16, 16, 16, 15, 15, 15, 11, 7, 5, 3, 3, 2, 2, 3, 3, 4, 6, 7];
+    property <[int]> middle: [16, 16, 15, 15, 13, 11, 9, 7, 4, 3, 2, 2, 3, 3, 3, 5, 6, 6, 10, 10, 11, 10, 11, 11, 11, 12, 13, 14, 15, 15];
+    property <[int]> right: [11, 9, 6, 4, 3, 2, 2, 2, 3, 3, 5, 6, 8, 9, 10, 10, 11, 11, 10, 11, 12, 13, 14, 15, 15, 16, 16, 15, 15, 14];
+    property <length> unit: self.width / 24;
+    for frames[i] in [root.left, root.middle, root.right]: Rectangle {
+        x: (4 + 6 * i) * root.unit;
+        y: 20 * root.unit - self.height;
+        width: 4 * root.unit;
+        height: frames[Anim.frame] * root.unit;
+        background: root.tint;
+    }
+}
+
+export component CoverView inherits Rectangle {
+    in property <image> cover;
+    in property <MusicType> type: MusicType.song;
+    /// Circular shape (artists) instead of the squircle.
+    in property <bool> circular: false;
+    /// Corner radius when not circular (ShapeAppearance of the style); 0 when round mode is off.
+    in property <length> corner: Theme.cover-corner-small;
+    in property <length> icon-size: self.width / 2;
+    /// state_selected: currently playing item -> indicator instead of the image.
+    in property <bool> active: false;
+    in property <bool> playing: Anim.playing;
+    /// state_activated: in the multi-selection -> check badge.
+    in property <bool> selected: false;
+    in property <bool> show-indicator: true;
+    /// Custom content instead of the image (track numbers).
+    in property <string> text;
+    in property <length> text-size: 22px;
+    property <bool> has-image: cover.width > 0;
+    property <length> radius: circular && Theme.round-mode ? self.width / 2 : corner;
+    width: 48px;
+    height: 48px;
+
+    clipper := Rectangle {
+        border-radius: root.radius;
+        // Only artwork needs the clip. A rounded clip draws its content into a texture first, which
+        // the playing indicator would otherwise cause on every frame.
+        clip: root.has-image && !(root.active && root.show-indicator) && root.text == "";
+        // sel_cover_bg
+        background: root.active && root.show-indicator ? Theme.palette.primary-container : Theme.palette.surface-container;
+        if root.has-image && !(root.active && root.show-indicator) && root.text == "": Image {
+            width: 100%;
+            height: 100%;
+            source: root.cover;
+            image-fit: ImageFit.cover;
+        }
+        if !root.has-image && !(root.active && root.show-indicator) && root.text == "": Icon {
+            width: root.icon-size;
+            height: root.icon-size;
+            tint: Theme.palette.on-surface;
+            source: root.type == MusicType.album ? Icons.album-24
+                : root.type == MusicType.artist ? Icons.artist-24
+                : root.type == MusicType.genre ? Icons.genre-24
+                : root.type == MusicType.playlist ? Icons.playlist-24 : Icons.song-24;
+        }
+        if root.text != "" && !(root.active && root.show-indicator): Text {
+            text: root.text;
+            font-size: root.text-size;
+            color: Theme.palette.on-surface;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if root.active && root.show-indicator && root.playing: PlayingBars {
+            width: root.icon-size;
+            height: root.icon-size;
+            tint: Theme.palette.on-primary-container;
+        }
+        if root.active && root.show-indicator && !root.playing: Icon {
+            width: root.icon-size;
+            height: root.icon-size;
+            tint: Theme.palette.on-primary-container;
+            source: Icons.paused-indicator-24;
+        }
+    }
+    // Selection badge: 20px primary circle with a check, bottom-end, spring scale/alpha.
+    badge := Rectangle {
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        x: Theme.rtl ? 4px : root.width - 24px;
+        y: root.height - 24px;
+        background: Theme.palette.primary;
+        opacity: root.selected ? 1 : 0;
+        animate opacity { duration: Theme.anim-short; }
+        Icon {
+            width: 16px;
+            height: 16px;
+            source: Icons.check-20;
+            tint: Theme.palette.on-primary;
+        }
+    }
+}
+
+/// The 6-sided cookie placeholder of the empty home lists (CookieImageView).
+export component CookieIcon inherits Rectangle {
+    in property <image> icon;
+    in property <string> shape;
+    width: 96px;
+    height: 96px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        commands: root.shape;
+        fill: Theme.palette.surface-variant;
+    }
+    Icon {
+        width: 48px;
+        height: 48px;
+        source: root.icon;
+        tint: Theme.palette.on-surface-variant;
+    }
+}

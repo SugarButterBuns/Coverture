@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-lt/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Dabar leidžiama</string>
+    <string name="lbl_start_playback">Pradėti įrašo perklausą</string>
+    <string name="lng_widget">Peržiūrėkite ir valdykite muzikos įrašo perklausą</string>
+    <string name="def_playback">Nėra leidžiama muzika</string>
+    <string name="desc_change_repeat">Keisti kartojimo režimą</string>
+    <string name="desc_no_cover">Albumo viršelis</string>
+    <string name="desc_album_cover">Albumo viršelis, skirtas „%s“</string>
+    <string name="desc_play_pause">Leisti arba pristabdyti</string>
+    <string name="desc_shuffle">Įjungti arba išjungti maišymą</string>
+    <string name="desc_skip_next">Praleisti į sekančią dainą</string>
+    <string name="desc_skip_prev">Praleisti į paskutinę dainą</string>
+    <string name="lbl_indexer">Muzikos įkėlimas</string>
+    <string name="lbl_indexing">Įkeliama muzika</string>
+    <string name="lng_indexing">Įkeliama jūsų muzikos biblioteka…</string>
+    <string name="fmt_indexing">Įkeliama jūsų muzikos biblioteka… (%1$d / %2$d)</string>
+    <string name="lbl_observing">Stebima muzikos biblioteka</string>
+    <string name="lng_observing">Stebima jūsų muzikos biblioteka dėl pakeitimų…</string>
+    <string name="lbl_queue">Eilė</string>
+    <string name="lbl_shuffle_shortcut_short">Maišyti</string>
+    <string name="lbl_shuffle_shortcut_long">Maišyti viską</string>
+    <string name="lng_tasker_start">Paleidžia „Auxio“ naudojant anksčiau išsaugotą būseną. Jei nėra išsaugotos būsenos, visos dainos bus išmaišytos. Įrašo perklausa bus pradėta iš karto. \n \nĮSPĖJIMAS: būkite atsargūs valdydami šią paslaugą, jei ją užversite ir vėl bandysite naudoti, tikriausiai sutriks programa.</string>
+    <string name="err_no_app">Programos nerasta, kuri galėtų apdoroti šią užduotį.</string>
+    <string name="lbl_copied">Nukopijuota</string>
+    <string name="err_share_failed">Nepavyksta bendrinti.</string>
+    <string name="err_share_too_large">Tai per didelis, kad bendrinti.</string>
+    <string name="lbl_all_songs">Visos dainos</string>
+    <string name="lbl_songs">Dainos</string>
+    <string name="lbl_albums">Albumai</string>
+    <string name="lbl_artists">Atlikėjai</string>
+    <string name="lbl_genres">Žanrai</string>
+    <string name="lbl_playlists">Grojaraščiai</string>
+    <string name="lbl_more">Daugiau</string>
+    <string name="lbl_search">Paieška</string>
+</resources>

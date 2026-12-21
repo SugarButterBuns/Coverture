@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Info namespace | App labels (overridden by res-debug for debug builds) -->
+    <string name="info_app_name" translatable="false">Coverture</string>
+
+    <!-- Pkg Namespace | Dynamic package names (cover ContentProvider authority) -->
+    <string name="pkg_authority_cover" translatable="false">io.github.sugarbutterbuns.coverture.image.CoverProvider</string>
+</resources>

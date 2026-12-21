@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-iw/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">מושמע כעת</string>
+    <string name="lbl_start_playback">התחל השמעה</string>
+    <string name="lng_widget">צפייה ושליטה בהשמעת המוזיקה</string>
+    <string name="def_playback">מוזיקה לא מתנגנת</string>
+    <string name="desc_change_repeat">שינוי מצב חזרה</string>
+    <string name="desc_no_cover">עטיפת אלבום</string>
+    <string name="desc_album_cover">עטיפת אלבום עבור %s</string>
+    <string name="desc_play_pause">ניגון או השהיה</string>
+    <string name="desc_shuffle">הפעלת או כיבוי של מצב ערבוב</string>
+    <string name="desc_skip_next">דילוג לשיר הבאה</string>
+    <string name="desc_skip_prev">דילוג לשיר האחרון</string>
+    <string name="lbl_indexer">מוזיקה נטענת</string>
+    <string name="lbl_indexing">מוזיקה נטענת</string>
+    <string name="lng_indexing">ספריית המוזיקה שלך נטענת…</string>
+    <string name="fmt_indexing">המוזיקה שלך בטעינה… (‎%1$d/%2$d)</string>
+    <string name="lbl_observing">ספריית המוזיקה שלך נסרקת</string>
+    <string name="lng_observing">ספריית המוזיקה שלך נסרקת לאיתור שינויים…</string>
+    <string name="lbl_queue">תור</string>
+    <string name="lbl_shuffle_shortcut_short">ערבוב</string>
+    <string name="lbl_shuffle_shortcut_long">ערבוב הכול</string>
+    <string name="lng_tasker_start">מפעיל Auxio במצב שנשמר קודם לכן. אם אין מצב שמור זמין, כל השירים יתערבבו. השמעה תתחיל מידית.\n\nאזהרה: היזהר בשליטה בשירות זה, אם תסגרו אותו ואחר כך תנסו להשתמש בו שוב, ייתכן שתקרסו את האפליקציה.</string>
+    <string name="err_no_app">לא נמצא יישום שיכול לטפל במשימה זו</string>
+    <string name="lbl_copied">מועתק</string>
+    <string name="lbl_all_songs">כל השירים</string>
+    <string name="lbl_songs">שירים</string>
+    <string name="lbl_albums">אלבומים</string>
+    <string name="lbl_artists">אומנים</string>
+    <string name="lbl_genres">ז\'אנרים</string>
+    <string name="lbl_playlists">רשימות השמעה</string>
+    <string name="lbl_more">עוד</string>
+    <string name="lbl_search">חיפוש</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Night variants of values/colors.xml (original values-night/colors_ui.xml, Blue scheme). -->
+    <color name="window_background">#111418</color>
+    <color name="accent_primary">#A1C9FD</color>
+    <color name="chrome_transparent_ish">#01000000</color>
+</resources>

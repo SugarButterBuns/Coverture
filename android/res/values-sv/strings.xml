@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-sv/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Spelas nu</string>
+    <string name="lbl_start_playback">Påbörja uppspelning</string>
+    <string name="lng_widget">Visa och kontrollera musikuppspelning</string>
+    <string name="def_playback">Ingen musik spelas</string>
+    <string name="desc_change_repeat">Ändra upprepningsläge</string>
+    <string name="desc_no_cover">Albumomslag</string>
+    <string name="desc_album_cover">Albumomslag för %s</string>
+    <string name="desc_play_pause">Spela eller pausa</string>
+    <string name="desc_shuffle">Blanda På/Av</string>
+    <string name="desc_skip_next">Hoppa till nästa låt</string>
+    <string name="desc_skip_prev">Hoppa till sista låt</string>
+    <string name="lbl_indexer">Läser in musik</string>
+    <string name="lbl_indexing">Läser in musik</string>
+    <string name="lng_indexing">Laddar ditt musikbibliotek…</string>
+    <string name="fmt_indexing">Laddar ditt musikbibliotek… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Övervakar musikbibliotek</string>
+    <string name="lng_observing">Övervakar ändringar i ditt musikbibliotek…</string>
+    <string name="lbl_queue">Kö</string>
+    <string name="lbl_shuffle_shortcut_short">Blanda</string>
+    <string name="lbl_shuffle_shortcut_long">Blanda alla</string>
+    <string name="lng_tasker_start">Påbörjar Auxio med det tidigare sparade tillståndet. Om inget sparad tillstånd är tillgängligt kommer alla låtar blandas. Uppspelning börjar omedelbart. \n\nOBS: Var försiktig vid användning av denna tjänst, om du stänger ner den och sedan försöker använda den igen kommer du troligen få appen att krascha.</string>
+    <string name="err_no_app">Ingen lämplig app kunde hittas</string>
+    <string name="lbl_copied">Kopierade</string>
+    <string name="lbl_all_songs">Alla spår</string>
+    <string name="lbl_songs">Spår</string>
+    <string name="lbl_albums">Album</string>
+    <string name="lbl_artists">Artister</string>
+    <string name="lbl_genres">Genrer</string>
+    <string name="lbl_playlists">Spellistor</string>
+    <string name="lbl_more">Mer</string>
+    <string name="lbl_search">Sök</string>
+</resources>

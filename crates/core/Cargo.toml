@@ -1,0 +1,25 @@
+[package]
+name = "coverture-core"
+version = "0.1.0"
+edition = "2024"
+description = "Coverture app logic: settings, music repository, playback glue, images and view models"
+
+[dependencies]
+musikr = { path = "../musikr" }
+playback = { path = "../playback" }
+# Reads the Kotlin app's saved queue (Room database) once after updating from 1.0.
+legacy-sqlite = { path = "../legacy-sqlite" }
+# Pure-Rust image decoders (same feature set as musikr); no C build scripts.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+# NFKD normalization for search (pure Rust, no build script).
+unicode-normalization = "0.1"
+log = "0.4"
+
+[features]
+default = []
+# Use the WASAPI desktop sink (playback's `desktop` feature) in `DesktopPlatform`.
+desktop-audio = ["playback/desktop"]
+
+[dev-dependencies]
+lofty = "0.26"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

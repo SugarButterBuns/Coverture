@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-be/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Зараз іграе</string>
+    <string name="lbl_start_playback">Пачаць прайграванне</string>
+    <string name="lng_widget">Прагляд і кіраванне прайграваннем музыкі</string>
+    <string name="def_playback">Музыка не грае</string>
+    <string name="desc_change_repeat">Змяніць рэжым паўтору</string>
+    <string name="desc_no_cover">Вокладка альбома</string>
+    <string name="desc_album_cover">Вокладка альбома %s</string>
+    <string name="desc_play_pause">Прайграванне або прыпыненне</string>
+    <string name="desc_shuffle">Ўключыце або выключыце перамешванне</string>
+    <string name="desc_skip_next">Перайсці да наступнай песні</string>
+    <string name="desc_skip_prev">Перайсці да апошняй песні</string>
+    <string name="lbl_indexer">Загрузіць музыку</string>
+    <string name="lbl_indexing">Загрузка музыкі</string>
+    <string name="lng_indexing">Загрузка вашай музычнай бібліятэкі…</string>
+    <string name="fmt_indexing">Загрузка вашай музычнай бібліятэкі… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Маніторынг музычнай бібліятэкі</string>
+    <string name="lng_observing">Адсочванне змяненняў у вашай музычнай бібліятэцы…</string>
+    <string name="lbl_queue">Чарга</string>
+    <string name="lbl_shuffle_shortcut_short">Ператасаваць</string>
+    <string name="lbl_shuffle_shortcut_long">Перамяшаць усё</string>
+    <string name="lng_tasker_start">Запускаць auxio, выкарыстоўваючы раней захаваны стан. Калі захаваны стан недаступны, усе песні будуць ператасаваныя. Прайграванне пачнецца неадкладна. \n \nПапярэджанне: будзьце асцярожныя пры кіраванні гэтай службай, калі вы закрыеце яе, а затым паспрабуеце выкарыстоўваць зноў, вы, верагодна, прывядзеце да збою прыкладання.</string>
+    <string name="err_no_app">Не знойдзена прыкладання, якое можа справіцца з гэтай задачай</string>
+    <string name="lbl_copied">Скапіравана</string>
+    <string name="lbl_all_songs">Ўсе песні</string>
+    <string name="lbl_songs">Песні</string>
+    <string name="lbl_albums">Альбомы</string>
+    <string name="lbl_artists">Выканаўцы</string>
+    <string name="lbl_genres">Жанры</string>
+    <string name="lbl_playlists">Плэйлісты</string>
+    <string name="lbl_more">Больш</string>
+    <string name="lbl_search">Пошук</string>
+</resources>

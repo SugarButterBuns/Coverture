@@ -1,0 +1,14 @@
+[package]
+name = "smoke"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "End-to-end smoke test of the APK toolchain: implements a few stub natives (apkbuild build --crate smoke)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni-sys = "0.3"
+# To force-load every generated class (FindClass) and report failures.
+coverture-stubs = { path = "../stubs" }

@@ -1,0 +1,798 @@
+// Dialogs and modal sheets: item menu, sort, playlist name/delete/export, pickers, song
+// properties, accent, int lists, tabs, separators, music locations, pre-amp, error details.
+
+import { Theme, Type, Dims } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Str } from "generated/strings.slint";
+import { StrKey } from "lookup.slint";
+import { Txt, Para, Icon, IconButton, Button, ButtonStyle, StateLayer, Divider, CheckBox, RadioButton, Switch, Slider, TextField, ConnectedButtonGroup, Card } from "../components/basics.slint";
+import { DragHandle, DialogFrame, SheetFrame, Win } from "../components/chrome.slint";
+import { CoverView } from "../components/cover.slint";
+import { Fmt } from "../components/rows.slint";
+import { ListView } from "../components/listview.slint";
+import {
+    Nav, DialogKind, MenuState, SortState, PlaylistDialogState, SongDetailState, SettingsState,
+    MessageState, ErrorState, MusicType, RowKind, TabSetting, HomeTabKind, LocationRow,
+} from "../contract.slint";
+import { PrefLists } from "settings.slint";
+
+component HeaderTitle inherits Rectangle {
+    in property <string> text;
+    in property <length> inset: 16px;
+    height: 48px;
+    Txt {
+        x: root.inset;
+        width: parent.width - 2 * root.inset;
+        text: root.text;
+        style: Type.label-large-em;
+        color: Theme.palette.secondary;
+    }
+}
+
+component SwitchRow inherits Rectangle {
+    in property <string> title;
+    in property <string> summary;
+    in-out property <bool> checked;
+    height: max(72px, texts.preferred-height + 24px);
+    texts := VerticalLayout {
+        x: Theme.mx(24px, self.width, root.width);
+        width: root.width - 24px - 24px - 52px - 16px;
+        alignment: center;
+        Para { text: root.title; style: Type.body-large; }
+        Para { text: root.summary; style: Type.body-medium; color: Theme.text-secondary; }
+    }
+    Switch {
+        x: Theme.mx(root.width - 24px - 52px, 52px, root.width);
+        checked <=> root.checked;
+    }
+}
+
+component LocationList inherits VerticalLayout {
+    in property <string> title;
+    in property <[LocationRow]> rows;
+    callback add();
+    callback remove(int);
+    Rectangle {
+        height: 48px;
+        Txt {
+            x: Theme.mx(24px, self.width, parent.width);
+            width: parent.width - 96px;
+            text: root.title;
+            style: Type.label-large-em;
+            color: Theme.palette.secondary;
+        }
+        IconButton {
+            x: Theme.mx(parent.width - 12px - 48px, 48px, parent.width);
+            icon: Icons.add-24;
+            accessible-name: Str.desc_add_folder;
+            clicked => { root.add(); }
+        }
+    }
+    if root.rows.length == 0: HorizontalLayout { padding-left: 24px; padding-right: 24px; Txt {
+        height: 48px;
+        text: Str.lbl_no_folders;
+        style: Type.body-large;
+        color: Theme.text-secondary;
+    } }
+    for r[i] in root.rows: Rectangle {
+        height: 48px;
+        Txt {
+            x: Theme.mx(24px, self.width, parent.width);
+            width: parent.width - 96px;
+            text: r.path;
+            style: Type.body-large;
+        }
+        IconButton {
+            x: Theme.mx(parent.width - 12px - 48px, 48px, parent.width);
+            icon: Icons.delete-24;
+            accessible-name: Str.desc_music_location_delete;
+            clicked => { root.remove(i); }
+        }
+    }
+}
+
+/// item_accent: a 40dp colour circle in a 56dp cell; the selection shows a check.
+component AccentCell inherits Rectangle {
+    in property <int> index;
+    in property <int> selected-index;
+    callback picked(int);
+    width: 56px;
+    height: 56px;
+    property <bool> exists: index < SettingsState.accents.length;
+    if root.exists: Rectangle {
+        width: 40px;
+        height: 40px;
+        border-radius: 20px;
+        background: SettingsState.accents[root.index].primary;
+        border-width: root.index == root.selected-index ? 3px : 0px;
+        border-color: Theme.palette.on-surface;
+        if SettingsState.accents[root.index].dynamic: Icon {
+            source: Icons.accent-dynamic-24;
+            tint: white;
+        }
+        if !SettingsState.accents[root.index].dynamic && root.index == root.selected-index: Icon {
+            source: Icons.check-24;
+            tint: white;
+        }
+        TouchArea { clicked => { root.picked(root.index); } }
+    }
+}
+
+/// One row of the item menu (item_menu_option: Widget.Auxio.TextView.Icon.Clickable).
+component MenuOption inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 48px;
+    opacity: enabled ? 1 : 0.38;
+    StateLayer { pressed: ta.pressed; hovered: ta.has-hover; }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    Icon {
+        x: Theme.mx(16px, 24px, root.width);
+        source: root.icon;
+        tint: Theme.palette.on-surface-variant;
+    }
+    Txt {
+        x: Theme.mx(56px, self.width, root.width);
+        width: root.width - 72px;
+        text: root.text;
+        style: Type.body-large;
+    }
+}
+
+/// dialog_menu.xml
+export component MenuSheet inherits SheetFrame {
+    height: min(sheet-lay.preferred-height, Win.height * 0.9);
+    sheet-lay := VerticalLayout {
+        DragHandle { }
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 16px;
+            spacing: 16px;
+            CoverView {
+                width: 64px;
+                height: 64px;
+                cover: MenuState.item.cover;
+                type: MenuState.item.type;
+                circular: MenuState.item.type == MusicType.artist;
+                corner: Theme.cover-corner-large;
+                show-indicator: false;
+                icon-size: 32px;
+            }
+            VerticalLayout {
+                alignment: center;
+                Txt { text: StrKey.get(MenuState.type-key); style: Type.label-medium-em; color: Theme.palette.secondary; }
+                Txt { text: Fmt.title(MenuState.item); style: Type.title-large-em; }
+                Txt { text: Fmt.row-info(MenuState.item); style: Type.body-large; color: Theme.text-secondary; }
+            }
+        }
+        Divider { }
+        VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px + Theme.inset-bottom;
+            for it in MenuState.items: MenuOption {
+                icon: it.icon;
+                text: StrKey.get(it.label-key);
+                enabled: it.enabled;
+                clicked => {
+                    Nav.dialog = DialogKind.none;
+                    MenuState.action(it.action);
+                }
+            }
+        }
+    }
+}
+
+/// dialog_sort.xml
+export component SortSheet inherits SheetFrame {
+    height: min(sheet-lay.preferred-height, Win.height * 0.9);
+    sheet-lay := VerticalLayout {
+        DragHandle { }
+        HorizontalLayout { padding-left: 24px; padding-right: 24px; Txt {
+            height: 40px;
+            text: Str.lbl_sort_mode;
+            style: Type.title-large-em;
+            horizontal-alignment: Theme.start-align;
+        } }
+        for m in SortState.modes: Rectangle {
+            height: 48px;
+            StateLayer { pressed: ta.pressed; }
+            ta := TouchArea { clicked => { SortState.selected-mode = m.id; } }
+            RadioButton {
+                x: Theme.mx(8px, 48px, parent.width);
+                checked: SortState.selected-mode == m.id;
+                clicked => { SortState.selected-mode = m.id; }
+            }
+            Txt {
+                x: Theme.mx(56px, self.width, parent.width);
+                width: parent.width - 72px;
+                text: StrKey.get(m.key);
+                style: Type.body-large;
+            }
+        }
+        Divider { }
+        HeaderTitle { text: Str.lbl_sort_direction; }
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            ConnectedButtonGroup {
+                options: [Str.lbl_sort_asc, Str.lbl_sort_dsc];
+                required: false;
+                selected <=> SortState.direction;
+            }
+        }
+        HorizontalLayout {
+            padding: 16px;
+            padding-bottom: 16px + Theme.inset-bottom;
+            alignment: end;
+            spacing: 8px;
+            Button { kind: ButtonStyle.text; text: Str.lbl_cancel; clicked => { Nav.dialog = DialogKind.none; } }
+            Button {
+                kind: ButtonStyle.text;
+                text: Str.lbl_ok;
+                clicked => {
+                    Nav.dialog = DialogKind.none;
+                    SortState.apply(SortState.selected-mode, SortState.direction);
+                }
+            }
+        }
+    }
+}
+
+
+/// A list of pickable music items (dialog_music_choices / add to playlist).
+component ChoiceList inherits VerticalLayout {
+    in property <bool> with-new: false;
+    if root.with-new: Rectangle {
+        height: 64px;
+        StateLayer { pressed: ta-new.pressed; }
+        ta-new := TouchArea { clicked => { PlaylistDialogState.new-playlist(); } }
+        Rectangle {
+            x: Theme.mx(24px, 48px, parent.width);
+            width: 48px;
+            height: 48px;
+            border-radius: Theme.cover-corner-small;
+            background: Theme.palette.surface-container;
+            Icon { source: Icons.add-24; tint: Theme.palette.on-surface; }
+        }
+        Txt {
+            x: Theme.mx(88px, self.width, parent.width);
+            width: parent.width - 104px;
+            text: Str.lbl_new_playlist;
+            style: Type.title-medium;
+        }
+    }
+    for c in PlaylistDialogState.choices: Rectangle {
+        height: 64px;
+        StateLayer { pressed: ta.pressed; }
+        ta := TouchArea { clicked => { PlaylistDialogState.choose(c.id); } }
+        CoverView {
+            x: Theme.mx(24px, 48px, parent.width);
+            cover: c.cover;
+            type: c.type;
+            circular: c.type == MusicType.artist;
+            show-indicator: false;
+            icon-size: 24px;
+        }
+        Txt {
+            x: Theme.mx(88px, self.width, parent.width);
+            width: parent.width - 104px;
+            text: Fmt.title(c);
+            style: Type.title-medium;
+        }
+    }
+}
+
+/// The modal layer: scrim + whichever dialog is open.
+export component DialogLayer inherits Rectangle {
+    property <DialogKind> d: Nav.dialog;
+    property <int> locations-mode: SettingsState.locations-mode;
+    changed locations-mode => { SettingsState.locations-mode-changed(self.locations-mode); }
+    property <bool> is-sheet: d == DialogKind.menu || d == DialogKind.sort;
+    visible: d != DialogKind.none;
+    // scrim
+    Rectangle {
+        background: #00000052;
+        TouchArea {
+            clicked => {
+                Nav.dialog = DialogKind.none;
+                Nav.dismiss-dialog();
+            }
+        }
+    }
+
+    // ---- bottom sheets
+    if root.d == DialogKind.menu: MenuSheet {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height;
+    }
+    if root.d == DialogKind.sort: SortSheet {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height;
+    }
+
+    // ---- centered dialogs
+    if root.d == DialogKind.playlist-name: DialogFrame {
+        y: max(Theme.inset-top + 24px, (parent.height - Theme.ime-bottom - self.height) / 2);
+        title: PlaylistDialogState.renaming ? Str.lbl_rename_playlist : Str.lbl_new_playlist;
+        confirm-label: Str.lbl_ok;
+        cancel-label: Str.lbl_cancel;
+        confirm-enabled: PlaylistDialogState.name-valid;
+        confirm => { PlaylistDialogState.confirm-name(PlaylistDialogState.name); }
+        cancel => { Nav.dialog = DialogKind.none; Nav.dismiss-dialog(); }
+        HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        TextField {
+            text <=> PlaylistDialogState.name;
+            placeholder: PlaylistDialogState.placeholder;
+            edited(t) => { PlaylistDialogState.name-edited(t); }
+            accepted(t) => { PlaylistDialogState.confirm-name(t); }
+        }
+        }
+    }
+    if root.d == DialogKind.delete-playlist: DialogFrame {
+        title: Str.lbl_confirm_delete_playlist;
+        confirm-label: Str.lbl_delete;
+        cancel-label: Str.lbl_cancel;
+        confirm => { PlaylistDialogState.confirm-delete(); }
+        cancel => { Nav.dialog = DialogKind.none; Nav.dismiss-dialog(); }
+        HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        Para {
+            text: Str.fmt_deletion_info(PlaylistDialogState.playlist-name);
+            style: Type.body-large;
+            color: Theme.text-secondary;
+        }
+        }
+    }
+    if root.d == DialogKind.export-playlist: DialogFrame {
+        title: Str.lbl_export_playlist;
+        confirm-label: Str.lbl_export;
+        cancel-label: Str.lbl_cancel;
+        confirm => { PlaylistDialogState.confirm-export(PlaylistDialogState.path-style, PlaylistDialogState.windows-paths); }
+        cancel => { Nav.dialog = DialogKind.none; Nav.dismiss-dialog(); }
+        VerticalLayout {
+            HeaderTitle { text: Str.lbl_path_style; inset: 24px; }
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                ConnectedButtonGroup {
+                    options: [Str.lbl_path_style_relative, Str.lbl_path_style_absolute];
+                    selected <=> PlaylistDialogState.path-style;
+                }
+            }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-top: 8px;
+                CheckBox { checked <=> PlaylistDialogState.windows-paths; }
+                Txt { text: Str.lbl_windows_paths; style: Type.body-large; }
+            }
+        }
+    }
+    if root.d == DialogKind.add-to-playlist || root.d == DialogKind.music-choices: DialogFrame {
+        title: root.d == DialogKind.add-to-playlist ? Str.lbl_playlists : StrKey.get(PlaylistDialogState.picker-title-key);
+        cancel-label: Str.lbl_cancel;
+        cancel => { Nav.dialog = DialogKind.none; Nav.dismiss-dialog(); }
+        Flickable {
+            content-width: self.width;
+            height: min(choices.preferred-height, root.height * 0.55);
+            content-height: choices.preferred-height;
+            choices := ChoiceList { with-new: root.d == DialogKind.add-to-playlist; }
+        }
+    }
+    if root.d == DialogKind.song-detail: DialogFrame {
+        title: Str.lbl_props;
+        confirm-label: Str.lbl_ok;
+        confirm => { Nav.dialog = DialogKind.none; }
+        Flickable {
+            content-width: self.width;
+            height: min(props.preferred-height, root.height * 0.6);
+            content-height: props.preferred-height;
+            props := VerticalLayout {
+                padding-top: 8px;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 16px;
+                for p in SongDetailState.properties: TextField {
+                    label: StrKey.get(p.name-key);
+                    text: p.value;
+                    read-only: true;
+                }
+            }
+        }
+    }
+    if root.d == DialogKind.accent: DialogFrame {
+        title: Str.set_accent;
+        confirm-label: Str.lbl_ok;
+        cancel-label: Str.lbl_cancel;
+        confirm => {
+            SettingsState.accent = root.accent-pending;
+            SettingsState.int-changed("auxio_accent2", root.accent-pending);
+            Nav.dialog = DialogKind.none;
+        }
+        cancel => { Nav.dialog = DialogKind.none; }
+        // AccentGridLayoutManager: 56dp cells, as many columns as fit.
+        VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            for line in ceil(SettingsState.accents.length / root.accent-cols): HorizontalLayout {
+                alignment: center;
+                for c in root.accent-cols: AccentCell {
+                    index: line * root.accent-cols + c;
+                    selected-index: root.accent-pending;
+                    picked(i) => { root.accent-pending = i; }
+                }
+            }
+            Txt {
+                text: SettingsState.accents.length > root.accent-pending ? StrKey.get(SettingsState.accents[root.accent-pending].name-key) : "";
+                style: Type.body-large;
+                horizontal-alignment: center;
+                height: 32px;
+            }
+        }
+    }
+    if root.d == DialogKind.int-list: DialogFrame {
+        title: StrKey.get(PrefLists.title-key);
+        cancel-label: Str.lbl_cancel;
+        cancel => { Nav.dialog = DialogKind.none; }
+        VerticalLayout {
+            for e[i] in PrefLists.entries: Rectangle {
+                height: 56px;
+                StateLayer { pressed: ta.pressed; }
+                ta := TouchArea {
+                    clicked => {
+                        PrefLists.selected = i;
+                        root.apply-list(PrefLists.key, i);
+                        Nav.dialog = DialogKind.none;
+                    }
+                }
+                RadioButton {
+                    x: Theme.mx(12px, 48px, parent.width);
+                    checked: PrefLists.selected == i;
+                }
+                if PrefLists.icons.length > i: Icon {
+                    x: Theme.mx(64px, 24px, parent.width);
+                    source: PrefLists.icons[i];
+                }
+                Txt {
+                    x: Theme.mx(PrefLists.icons.length > i ? 100px : 64px, self.width, parent.width);
+                    width: parent.width - 120px;
+                    text: StrKey.get(e);
+                    style: Type.body-large;
+                }
+            }
+        }
+    }
+    if root.d == DialogKind.tabs: DialogFrame {
+        title: Str.set_lib_tabs;
+        confirm-label: Str.lbl_ok;
+        cancel-label: Str.lbl_cancel;
+        confirm => {
+            SettingsState.tabs-changed(SettingsState.tabs);
+            Nav.dialog = DialogKind.none;
+        }
+        cancel => { Nav.dialog = DialogKind.none; }
+        VerticalLayout {
+            for t[i] in SettingsState.tabs: Rectangle {
+                height: 56px;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    CheckBox {
+                        checked: t.visible;
+                        toggled(v) => { root.toggle-tab(i, v); }
+                    }
+                    Txt {
+                        horizontal-stretch: 1;
+                        text: t.kind == HomeTabKind.songs ? Str.lbl_songs : t.kind == HomeTabKind.albums ? Str.lbl_albums
+                            : t.kind == HomeTabKind.artists ? Str.lbl_artists : t.kind == HomeTabKind.genres ? Str.lbl_genres : Str.lbl_playlists;
+                        style: Type.body-large;
+                    }
+                    Rectangle {
+                        width: 48px;
+                        Icon { source: Icons.handle-24; }
+                        // Each step swaps the dragged tab with a neighbour, so track where it
+                        // is now (`tab-drag`) and measure the finger from the press.
+                        TouchArea {
+                            property <length> start-finger;
+                            pointer-event(e) => {
+                                if e.kind == PointerEventKind.down {
+                                    self.start-finger = self.absolute-position.y + self.mouse-y;
+                                    root.tab-drag-origin = i;
+                                    root.tab-drag = i;
+                                }
+                            }
+                            moved => {
+                                let want = root.tab-drag-origin + round((self.absolute-position.y + self.mouse-y - self.start-finger) / 56px);
+                                let next = want > root.tab-drag ? root.tab-drag + 1 : want < root.tab-drag ? root.tab-drag - 1 : root.tab-drag;
+                                if next != root.tab-drag && next >= 0 && next < SettingsState.tabs.length {
+                                    root.move-tab(root.tab-drag, next);
+                                    root.tab-drag = next;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.d == DialogKind.separators: DialogFrame {
+        title: Str.set_separators;
+        confirm-label: Str.lbl_ok;
+        cancel-label: Str.lbl_cancel;
+        confirm => {
+            SettingsState.separators-changed(SettingsState.separators);
+            Nav.dialog = DialogKind.none;
+        }
+        cancel => { Nav.dialog = DialogKind.none; }
+        VerticalLayout {
+            padding-left: 12px;
+            padding-right: 24px;
+            for label[i] in [Str.set_separators_comma, Str.set_separators_semicolon, Str.set_separators_slash, Str.set_separators_plus, Str.set_separators_and]: HorizontalLayout {
+                CheckBox {
+                    checked: SettingsState.separators[i];
+                    toggled(v) => { SettingsState.separators[i] = v; }
+                }
+                Txt { text: label; style: Type.body-large; }
+            }
+            HorizontalLayout { padding-left: 12px; Para {
+                text: Str.set_separators_warning;
+                style: Type.body-small;
+                color: Theme.text-secondary;
+            } }
+        }
+    }
+    if root.d == DialogKind.pre-amp: DialogFrame {
+        title: Str.set_pre_amp;
+        confirm-label: Str.lbl_ok;
+        cancel-label: Str.lbl_cancel;
+        neutral-label: Str.lbl_reset;
+        confirm => {
+            SettingsState.float-changed("auxio_pre_amp_with", SettingsState.pre-amp-with);
+            SettingsState.float-changed("auxio_pre_amp_without", SettingsState.pre-amp-without);
+            Nav.dialog = DialogKind.none;
+        }
+        cancel => { Nav.dialog = DialogKind.none; }
+        neutral => {
+            SettingsState.pre-amp-with = 0;
+            SettingsState.pre-amp-without = 0;
+        }
+        VerticalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            Txt { text: Str.set_pre_amp_with; style: Type.title-medium; }
+            HorizontalLayout {
+                spacing: 8px;
+                Slider {
+                    horizontal-stretch: 1;
+                    minimum: -15;
+                    maximum: 15;
+                    step: 0.1;
+                    value <=> SettingsState.pre-amp-with;
+                }
+                Txt {
+                    width: 64px;
+                    text: root.db(SettingsState.pre-amp-with);
+                    style: Type.body-small;
+                    horizontal-alignment: Theme.end-align;
+                }
+            }
+            Txt { text: Str.set_pre_amp_without; style: Type.title-medium; }
+            HorizontalLayout {
+                spacing: 8px;
+                Slider {
+                    horizontal-stretch: 1;
+                    minimum: -15;
+                    maximum: 15;
+                    step: 0.1;
+                    value <=> SettingsState.pre-amp-without;
+                }
+                Txt {
+                    width: 64px;
+                    text: root.db(SettingsState.pre-amp-without);
+                    style: Type.body-small;
+                    horizontal-alignment: Theme.end-align;
+                }
+            }
+            Para {
+                text: Str.set_pre_amp_warning;
+                style: Type.body-small;
+                color: Theme.text-secondary;
+            }
+        }
+    }
+    if root.d == DialogKind.locations: DialogFrame {
+        title: Str.set_locations;
+        confirm-label: Str.lbl_save;
+        cancel-label: Str.lbl_cancel;
+        confirm => {
+            SettingsState.int-changed("auxio_locations_mode", SettingsState.locations-mode);
+            SettingsState.int-changed("auxio_filter_mode", SettingsState.filter-mode);
+            SettingsState.bool-changed("auxio_with_hidden", SettingsState.with-hidden);
+            SettingsState.bool-changed("auxio_exclude_non_music", SettingsState.exclude-non-music);
+            SettingsState.bool-changed("auxio_saf_multithread", SettingsState.saf-multithread);
+            SettingsState.locations-saved();
+            Nav.dialog = DialogKind.none;
+        }
+        cancel => { Nav.dialog = DialogKind.none; }
+        Flickable {
+            content-width: self.width;
+            height: min(loc.preferred-height, root.height * 0.62);
+            content-height: loc.preferred-height;
+            loc := VerticalLayout {
+                HeaderTitle { text: Str.set_load_from; inset: 24px; }
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    ConnectedButtonGroup {
+                        options: [Str.set_file_picker, Str.set_system_database];
+                        selected <=> SettingsState.locations-mode;
+                    }
+                }
+                HorizontalLayout { padding-left: 24px; padding-right: 24px; Para {
+                    text: SettingsState.locations-mode == 0 ? Str.lng_file_picker : Str.lng_system_database;
+                    style: Type.body-small;
+                    color: Theme.text-secondary;
+                } }
+                // LocationsDialog: the card is hidden once storage access is granted; its text
+                // depends on the mode (only System requires it).
+                if !SettingsState.storage-granted: HorizontalLayout {
+                    padding: 24px;
+                    padding-top: 12px;
+                    padding-bottom: 4px;
+                    Card {
+                        filled: true;
+                        height: 72px;
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Txt { text: SettingsState.locations-mode == 0 ? Str.set_grant_storage_anyway : Str.set_grant_storage; style: Type.body-large; }
+                                Txt { text: SettingsState.locations-mode == 0 ? Str.lng_grant_storage_anyway : Str.lng_grant_storage_required; style: Type.body-small; color: Theme.text-secondary; }
+                            }
+                            Icon { source: Icons.open-20; y: (parent.height - self.height) / 2; width: 20px; height: 20px; }
+                        }
+                        TouchArea { clicked => { SettingsState.grant-storage(); } }
+                    }
+                }
+                Divider { }
+                LocationList {
+                    title: Str.set_folders_to_load;
+                    rows: SettingsState.music-locations;
+                    add => { SettingsState.add-location(false); }
+                    remove(i) => { SettingsState.remove-location(false, i); }
+                }
+                Divider { }
+                Rectangle {
+                    height: 48px;
+                    Txt {
+                        x: 24px;
+                        text: Str.set_extra_settings;
+                        style: Type.title-small-em;
+                    }
+                    Icon {
+                        x: parent.width - 24px - 24px;
+                        source: Icons.down-24;
+                        transform-rotation: root.extras-open-flag ? 180deg : 0deg;
+                    }
+                    TouchArea { clicked => { root.extras-open-flag = !root.extras-open-flag; } }
+                }
+                if root.extras-open-flag: VerticalLayout {
+                    HeaderTitle { text: Str.set_filter_mode; inset: 24px; }
+                    HorizontalLayout {
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        ConnectedButtonGroup {
+                            options: [Str.set_include, Str.set_exclude];
+                            selected <=> SettingsState.filter-mode;
+                        }
+                    }
+                    HorizontalLayout { padding-left: 24px; padding-right: 24px; Para {
+                        text: SettingsState.filter-mode == 0 ? Str.lng_include_folders : Str.lng_exclude_folders;
+                        style: Type.body-small;
+                        color: Theme.text-secondary;
+                    } }
+                    LocationList {
+                        title: Str.set_filtered_folders;
+                        rows: SettingsState.filtered-locations;
+                        add => { SettingsState.add-location(true); }
+                        remove(i) => { SettingsState.remove-location(true, i); }
+                    }
+                    Divider { }
+                    SwitchRow { title: Str.set_with_hidden; summary: Str.set_with_hidden_desc; checked <=> SettingsState.with-hidden; }
+                    SwitchRow { title: Str.set_exclude_non_music; summary: Str.set_exclude_non_music_desc; checked <=> SettingsState.exclude-non-music; }
+                    SwitchRow { title: Str.set_saf_multithread; summary: Str.set_saf_multithread_desc; checked <=> SettingsState.saf-multithread; }
+                }
+            }
+        }
+    }
+    if root.d == DialogKind.error-details: DialogFrame {
+        title: Str.lbl_error_info;
+        confirm-label: Str.lbl_report;
+        cancel-label: Str.lbl_ok;
+        confirm => { ErrorState.report(); }
+        cancel => { Nav.dialog = DialogKind.none; }
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            Card {
+                filled: true;
+                height: 240px;
+                Flickable {
+                    content-width: max(self.width, trace.preferred-width + 24px);
+                    content-height: max(self.height, trace.preferred-height + 24px);
+                    trace := Text {
+                        x: 12px;
+                        y: 12px;
+                        text: ErrorState.trace;
+                        font-family: "monospace";
+                        font-size: Type.s12 * 1px;
+                        color: Theme.palette.on-surface;
+                    }
+                }
+                IconButton {
+                    x: parent.width - self.width - 4px;
+                    y: parent.height - self.height - 4px;
+                    icon: Icons.copy-24;
+                    kind: ButtonStyle.tonal;
+                    clicked => { ErrorState.copy(); }
+                }
+            }
+        }
+    }
+    if root.d == DialogKind.message: DialogFrame {
+        title: StrKey.get(MessageState.title-key);
+        confirm-label: StrKey.get(MessageState.confirm-key);
+        cancel-label: MessageState.cancel-key != "" ? StrKey.get(MessageState.cancel-key) : "";
+        confirm => {
+            Nav.dialog = DialogKind.none;
+            MessageState.confirm();
+        }
+        cancel => { Nav.dialog = DialogKind.none; }
+        HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        Para {
+            text: MessageState.message != "" ? MessageState.message : StrKey.get(MessageState.message-key);
+            style: Type.body-medium;
+            color: Theme.text-secondary;
+        }
+        }
+    }
+
+    // helpers
+    in-out property <int> accent-pending: SettingsState.accent;
+    property <int> accent-cols: max(1, floor((min(root.width - 48px, 560px) - 32px) / 56px));
+    property <bool> extras-open-flag: false;
+    pure function db(v: float) -> string {
+        return v >= 0 ? Str.fmt_db_pos(round(v * 10) / 10) : Str.fmt_db_neg(round(-v * 10) / 10);
+    }
+    function apply-list(key: string, i: int) {
+        if key == "KEY_THEME2" { SettingsState.theme = i; }
+        else if key == "auxio_bar_action" { SettingsState.bar-action = i; }
+        else if key == "auxio_play_in_list_with" { SettingsState.play-in-list-with = i; }
+        else if key == "auxio_play_in_parent_with" { SettingsState.play-in-parent-with = i; }
+        else if key == "auxio_cover_mode2" { SettingsState.cover-mode = i; }
+        else if key == "auxio_replay_gain" { SettingsState.replay-gain = i; }
+        SettingsState.int-changed(key, i);
+    }
+    function toggle-tab(i: int, v: bool) {
+        SettingsState.tabs[i] = { kind: SettingsState.tabs[i].kind, visible: v };
+    }
+    property <int> tab-drag;
+    property <int> tab-drag-origin;
+    function move-tab(from: int, to: int) {
+        if to < 0 || to >= SettingsState.tabs.length { return; }
+        let a = SettingsState.tabs[from];
+        SettingsState.tabs[from] = SettingsState.tabs[to];
+        SettingsState.tabs[to] = a;
+    }
+}
+

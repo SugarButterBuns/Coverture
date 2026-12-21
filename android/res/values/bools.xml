@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Whether the system bars should use dark icons (light bar backgrounds). True in day mode,
+    false in values-night, so the themes need no separate night copies per API level.
+    -->
+    <bool name="light_system_bars">true</bool>
+</resources>

@@ -1,0 +1,610 @@
+// Coverture main window (MainActivity + MainFragment) and the lockscreen player window.
+//
+// Layout (fragment_main.xml):
+//   explore content (home / search / detail / settings / about, with shared-axis transitions)
+//   playback sheet: bar (collapsed) <-> panel (expanded), queue sheet inside the panel
+//   home FAB / speed dial, snackbar, modal dialogs and sheets on top.
+
+import { Theme, Type, Dims, Palette, TextStyle, Anim } from "theme.slint";
+import { Palette as StdPalette } from "std-widgets.slint";
+import { Icons } from "icons.slint";
+import { Str } from "generated/strings.slint";
+import { StrKey } from "lookup.slint";
+import { Shapes } from "shapes.slint";
+import { Txt, MarqueeText, Divider, Icon } from "components/basics.slint";
+import { Fab, SpeedDial, SnackbarView, Win } from "components/chrome.slint";
+import { PlaybackBar, PlaybackPanel, PlaybackControls, WavySeekBar } from "components/playback.slint";
+import { QueueList, QueueHandle } from "components/queue.slint";
+import { Fmt } from "components/rows.slint";
+import { HomeScreen } from "screens/home.slint";
+import { SearchScreen } from "screens/search.slint";
+import { DetailScreen } from "screens/detail.slint";
+import { SettingsScreen, AboutScreen, PrefLists } from "screens/settings.slint";
+import { DialogLayer } from "screens/dialogs.slint";
+import {
+    Nav, Snackbar, HomeState, Selection, DetailState, SearchState, PlaybackState, QueueState,
+    MenuState, SortState, PlaylistDialogState, SongDetailState, MessageState, ErrorState,
+    SettingsState, AboutState, LockscreenState, Screen, DialogKind, HomeTabKind,
+} from "contract.slint";
+
+export { Theme, Dims, Type, Icons, Str, StrKey, Shapes, Anim, PrefLists, Fmt, Win }
+export * from "contract.slint";
+export { Palette, TextStyle }
+
+/// Shared-axis X transition driver: `t` runs 0 -> 1 after every screen change.
+component NavTransition {
+    in property <Screen> screen;
+    out property <float> t: done ? 1 : clamp((animation-tick() - start) / max(1ms, Theme.anim-medium), 0, 1);
+    property <duration> start;
+    property <bool> done: true;
+    changed screen => {
+        if Theme.anim-medium > 0 {
+            self.start = animation-tick();
+            self.done = false;
+            timer.running = true;
+        }
+    }
+    timer := Timer {
+        interval: Theme.anim-medium + 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.done = true;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Coverture";
+    // The system light/dark scheme (Android configuration, desktop OS setting) for the
+    // "automatic" theme.
+    out property <bool> system-dark: StdPalette.color-scheme == ColorScheme.dark;
+    callback system-dark-changed(bool);
+    changed system-dark => { root.system-dark-changed(self.system-dark); }
+    // Platform insets (Android: system bars, cutout, IME) drive the theme insets. Hosts
+    // without insets (desktop) never change these, so Theme.inset-* stay host-controlled.
+    changed safe-area-insets => {
+        Theme.inset-top = self.safe-area-insets.top;
+        Theme.inset-bottom = self.safe-area-insets.bottom;
+        Theme.inset-left = self.safe-area-insets.left;
+        Theme.inset-right = self.safe-area-insets.right;
+    }
+    changed virtual-keyboard-size => { Theme.ime-bottom = self.virtual-keyboard-size.height; }
+    preferred-width: 412px;
+    preferred-height: 915px;
+    min-width: 240px;
+    min-height: 320px;
+    default-font-family: Type.family;
+    background: Theme.palette.surface;
+    /// Test/screenshot hook: scroll position etc. are UI-internal; these let the harness open
+    /// the queue on tablets and set the playback sheet deterministically.
+    in-out property <bool> speed-dial-open: false;
+
+    // ---- geometry
+    property <bool> wide: root.width >= 720px;
+    property <bool> landscape: root.width > root.height;
+    property <length> bar-h: Dims.bar-height + Dims.bar-progress-height;
+    property <bool> sheet-shown: Nav.sheet-visible;
+    property <length> bottom-inset: Theme.inset-bottom;
+    property <length> collapsed-h: sheet-shown ? bar-h + bottom-inset : 0px;
+    property <length> content-bottom: sheet-shown ? bar-h : 0px;
+    property <float> e: clamp(Nav.sheet-expansion, 0, 1);
+    property <float> q: clamp(Nav.queue-expansion, 0, 1);
+    // Grid spans (values-w640dp / values-sw840dp-land)
+    property <int> columns: root.width >= 840px && root.landscape ? 3 : root.width >= 640px ? 2 : 1;
+    property <length> fab-space: root.width >= 600px && !root.landscape ? 128px : Dims.fab-space;
+
+    nav := NavTransition { screen: Nav.screen; }
+    property <float> nt: nav.t;
+
+    // ---- explore content
+    content := Rectangle {
+        // Fully covered by the opaque expanded playback sheet: skip drawing it (state such as
+        // scroll positions is kept; only rendering stops).
+        visible: root.e < 1;
+        x: Theme.inset-left + Nav.direction * (1 - root.nt) * 30px * (Theme.rtl ? -1 : 1);
+        width: root.width - Theme.inset-left - Theme.inset-right;
+        height: root.height;
+        opacity: root.nt;
+        // Content scrolls under the bar; lists pad their ends with the FAB / bar space.
+        property <length> pad: root.content-bottom + root.bottom-inset + (Nav.screen == Screen.home ? root.fab-space : 0px);
+        if Nav.screen == Screen.home: HomeScreen {
+            bottom-padding: parent.pad;
+            columns: root.columns;
+        }
+        if Nav.screen == Screen.search: SearchScreen {
+            bottom-padding: parent.pad;
+        }
+        if Nav.screen == Screen.detail: DetailScreen {
+            bottom-padding: parent.pad;
+        }
+        if Nav.screen == Screen.settings || Nav.screen == Screen.settings-ui || Nav.screen == Screen.settings-personalize
+            || Nav.screen == Screen.settings-music || Nav.screen == Screen.settings-audio: SettingsScreen {
+            page: Nav.screen;
+            bottom-padding: parent.pad;
+        }
+        if Nav.screen == Screen.about: AboutScreen {
+            bottom-padding: parent.pad;
+        }
+    }
+
+    // ---- home FAB: shuffle all, or the playlist speed dial on the playlists tab.
+    property <bool> on-playlists: HomeState.tabs.length > HomeState.current-tab && HomeState.tabs[HomeState.current-tab] == HomeTabKind.playlists;
+    property <bool> fab-visible: Nav.screen == Screen.home && Selection.count == 0 && HomeState.indexing.state == 0
+        && (root.on-playlists || !HomeState.no-music);
+    if root.speed-dial-open: Rectangle {
+        // main_scrim behind the open speed dial.
+        background: Theme.palette.surface.transparentize(0.25);
+        TouchArea { clicked => { root.speed-dial-open = false; } }
+    }
+    if root.fab-visible && !root.on-playlists: Fab {
+        visible: root.e < 1;
+        x: Theme.rtl ? 16px + Theme.inset-left : root.width - self.width - 16px - Theme.inset-right;
+        y: root.height - root.collapsed-h - self.height - 16px - (root.sheet-shown ? 0px : root.bottom-inset);
+        icon: Icons.shuffle-off-24;
+        accessible-name: Str.lbl_shuffle;
+        clicked => { HomeState.shuffle-all(); }
+    }
+    if root.fab-visible && root.on-playlists: SpeedDial {
+        visible: root.e < 1;
+        x: Theme.rtl ? 16px + Theme.inset-left : root.width - self.width - 16px - Theme.inset-right;
+        y: root.height - root.collapsed-h - self.height - 16px - (root.sheet-shown ? 0px : root.bottom-inset);
+        open <=> root.speed-dial-open;
+        items: [
+            { id: "import", icon: Icons.import-24, label: Str.lbl_imported_playlist },
+            { id: "new", icon: Icons.playlist-24, label: Str.lbl_empty_playlist },
+        ];
+        action(id) => {
+            if id == "new" { HomeState.new-playlist(); } else { HomeState.import-playlist(); }
+        }
+    }
+
+    // ---- snackbar
+    property <int> shown-serial: 0;
+    snack := SnackbarView {
+        x: 8px + Theme.inset-left;
+        width: min(root.width - 16px - Theme.inset-left - Theme.inset-right, 600px);
+        y: root.height - root.collapsed-h - self.height - 8px - (root.sheet-shown ? 0px : root.bottom-inset)
+            - (root.fab-visible ? 72px : 0px);
+        message: Snackbar.message;
+        action-label: Snackbar.action-label;
+        shown: root.shown-serial == Snackbar.serial && Snackbar.serial > 0 && snack-timer.running;
+        action => { Snackbar.action(); snack-timer.running = false; }
+    }
+    snack-timer := Timer {
+        interval: Snackbar.length;
+        running: false;
+        triggered => { self.running = false; }
+    }
+    changed shown-serial => { }
+    property <int> serial: Snackbar.serial;
+    changed serial => {
+        root.shown-serial = Snackbar.serial;
+        snack-timer.running = false;
+        snack-timer.running = true;
+    }
+
+    // ---- playback sheet (PlaybackBottomSheetBehavior)
+    property <length> sheet-top-collapsed: root.height - root.collapsed-h;
+    property <length> sheet-y: root.sheet-top-collapsed * (1 - root.e);
+    property <length> drag-start-e;
+    // The sheet's shadow, cast by a strip just inside its top edge (the only edge on screen). A shadow
+    // is rendered into textures of its element's size, again whenever that changes: on the sheet
+    // itself, sliding it open took five textures of up to the window's size per frame.
+    if root.sheet-shown && root.e < 1: Rectangle {
+        y: root.sheet-y + 1px;
+        height: 48px;
+        background: Theme.palette.surface-container-low;
+        border-top-left-radius: Theme.round-mode ? 20px * (1 - root.e) : 0px;
+        border-top-right-radius: self.border-top-left-radius;
+        drop-shadow-blur: 8px;
+        drop-shadow-offset-y: -1px;
+        drop-shadow-color: #00000030;
+    }
+    if root.sheet-shown: sheet := Rectangle {
+        y: root.sheet-y;
+        height: root.height - self.y;
+        background: Theme.palette.surface-container-low;
+        border-top-left-radius: Theme.round-mode ? 20px * (1 - root.e) : 0px;
+        border-top-right-radius: self.border-top-left-radius;
+        // No clip: a rounded one draws its content into a texture of the sheet's size first, and
+        // nothing in the sheet reaches its corners.
+        // Panel (fades in), laid out at full window size so it doesn't relayout while dragging.
+        if root.e > 0: Rectangle {
+            y: 0;
+            height: root.height;
+            opacity: clamp((root.e - 0.3) / 0.7, 0, 1);
+            // Wide (w720dp): panel on the start side, queue on the end side (mirrored in RTL).
+            panel-area := Rectangle {
+                // Fully covered by the expanded queue.
+                visible: root.wide || root.q < 1;
+                x: root.wide && Theme.rtl ? root.width - Theme.inset-right - self.width : Theme.inset-left;
+                y: Theme.inset-top;
+                width: root.wide ? (root.width - Theme.inset-left - Theme.inset-right) / 2 : root.width - Theme.inset-left - Theme.inset-right;
+                height: root.height - Theme.inset-top - (root.wide ? root.bottom-inset : 0px);
+                PlaybackPanel {
+                    bottom-reserved: root.wide ? 0px : 64px + root.bottom-inset;
+                    collapse => { root.set-sheet(0); }
+                }
+            }
+            // Wide (w720dp): queue beside the panel.
+            if root.wide: Rectangle {
+                x: Theme.rtl ? Theme.inset-left : root.width / 2;
+                y: Theme.inset-top;
+                width: Theme.rtl ? root.width / 2 - Theme.inset-left : root.width / 2 - Theme.inset-right;
+                height: root.height - Theme.inset-top;
+                background: Theme.palette.surface-container-high;
+                // y: 0 matters: an element without x/y is centred in its parent, which put the
+                // title mid-pane, underneath the list.
+                Rectangle {
+                    y: 0;
+                    height: 64px;
+                    Txt {
+                        x: 16px;
+                        text: Str.lbl_queue;
+                        style: Type.title-medium;
+                    }
+                }
+                QueueList {
+                    y: 64px;
+                    height: parent.height - 64px;
+                    bottom-padding: root.bottom-inset;
+                }
+            }
+            // Queue sheet (QueueBottomSheetBehavior): peeks at the bottom, expands to just
+            // below the bar (which fades back in on top).
+            if !root.wide: Rectangle {
+                property <length> collapsed-y: root.height - 64px - root.bottom-inset;
+                property <length> expanded-y: Theme.inset-top + root.bar-h;
+                y: self.collapsed-y + (self.expanded-y - self.collapsed-y) * root.q;
+                height: root.height - self.expanded-y;
+                background: Theme.palette.surface-container-high;
+                border-top-left-radius: 28px * (1 - root.q * 0.3);
+                border-top-right-radius: self.border-top-left-radius;
+                // No clip: nothing reaches the corners, and a rounded clip would draw the whole queue
+                // into a texture again on every tick of the playing row.
+                queue-handle := QueueHandle {
+                    cache-rendering-hint: true;
+                    y: 0;
+                    width: parent.width;
+                }
+                if root.q > 0: QueueList {
+                    y: 64px;
+                    height: parent.height - 64px - (root.height - parent.expanded-y - parent.height);
+                    opacity: root.q;
+                    bottom-padding: root.bottom-inset;
+                }
+                // The sheet (and this area) follows the drag: measure the finger in window
+                // coordinates (absolute position + mouse), which don't move with it.
+                TouchArea {
+                    height: 64px;
+                    y: 0;
+                    property <float> start-q;
+                    property <length> start-finger;
+                    pointer-event(ev) => {
+                        if ev.kind == PointerEventKind.down {
+                            self.start-q = Nav.queue-expansion;
+                            self.start-finger = self.absolute-position.y + self.mouse-y;
+                        } else if ev.kind == PointerEventKind.up {
+                            if abs(self.absolute-position.y + self.mouse-y - self.start-finger) < 8px {
+                                root.set-queue(Nav.queue-expansion > 0.5 ? 0 : 1);
+                            } else {
+                                root.set-queue(Nav.queue-expansion > 0.5 ? 1 : 0);
+                            }
+                        } else if ev.kind == PointerEventKind.cancel {
+                            root.set-queue(Nav.queue-expansion > 0.5 ? 1 : 0);
+                        }
+                    }
+                    moved => {
+                        let dy = self.absolute-position.y + self.mouse-y - self.start-finger;
+                        Nav.queue-expansion = clamp(self.start-q - dy / (parent.collapsed-y - parent.expanded-y), 0, 1);
+                    }
+                }
+            }
+        }
+        // Bar: visible when collapsed, and again on top of the expanded queue.
+        if root.e < 1 || root.q > 0: Rectangle {
+            x: Theme.inset-left;
+            y: root.e >= 1 ? Theme.inset-top : 0px;
+            width: root.width - Theme.inset-left - Theme.inset-right;
+            height: root.bar-h;
+            opacity: root.e >= 1 ? root.q : clamp(1 - root.e * 3, 0, 1);
+            visible: self.opacity > 0;
+            background: root.e >= 1 ? Theme.palette.surface-container-high : transparent;
+            PlaybackBar {
+                corner: root.e >= 1 ? 0px : sheet.border-top-left-radius;
+                clicked => {
+                    if root.e >= 1 { root.set-queue(0); } else { root.set-sheet(1); }
+                }
+            }
+            // Vertical drag on the bar opens/closes the sheet.
+            // The bar moves with the sheet: measure the finger in window coordinates.
+            if root.e < 1: TouchArea {
+                property <float> start-e;
+                property <length> start-finger;
+                width: parent.width - 100px;
+                x: Theme.rtl ? 100px : 0px;
+                pointer-event(ev) => {
+                    if ev.kind == PointerEventKind.down {
+                        self.start-e = Nav.sheet-expansion;
+                        self.start-finger = self.absolute-position.y + self.mouse-y;
+                    } else if ev.kind == PointerEventKind.up {
+                        if abs(self.absolute-position.y + self.mouse-y - self.start-finger) < 8px {
+                            root.set-sheet(1);
+                        } else {
+                            root.set-sheet(Nav.sheet-expansion > 0.3 ? 1 : 0);
+                        }
+                    } else if ev.kind == PointerEventKind.cancel {
+                        root.set-sheet(Nav.sheet-expansion > 0.3 ? 1 : 0);
+                    }
+                }
+                moved => {
+                    let dy = self.absolute-position.y + self.mouse-y - self.start-finger;
+                    Nav.sheet-expansion = clamp(self.start-e - dy / root.sheet-top-collapsed, 0, 1);
+                }
+            }
+        }
+    }
+    // Sheet animation (snapping).
+    property <float> sheet-target;
+    property <float> queue-target;
+    function set-sheet(v: float) {
+        root.sheet-target = v;
+        if v == 0 { root.set-queue(0); }
+        if Theme.anim-medium == 0 { Nav.sheet-expansion = v; } else { sheet-anim.running = true; }
+    }
+    function set-queue(v: float) {
+        root.queue-target = v;
+        if Theme.anim-medium == 0 { Nav.queue-expansion = v; } else { sheet-anim.running = true; }
+    }
+    sheet-anim := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            let ds = root.sheet-target - Nav.sheet-expansion;
+            let dq = root.queue-target - Nav.queue-expansion;
+            Nav.sheet-expansion = abs(ds) < 0.02 ? root.sheet-target : Nav.sheet-expansion + ds * 0.3;
+            Nav.queue-expansion = abs(dq) < 0.02 ? root.queue-target : Nav.queue-expansion + dq * 0.3;
+            if Nav.sheet-expansion == root.sheet-target && Nav.queue-expansion == root.queue-target {
+                self.running = false;
+            }
+        }
+    }
+    /// Rust: system back. Returns true if the UI consumed it (closed a sheet/dialog/dial).
+    public function handle-back() -> bool {
+        if Nav.overflow-open {
+            Nav.overflow-open = false;
+            return true;
+        }
+        if Nav.dialog != DialogKind.none {
+            Nav.dialog = DialogKind.none;
+            Nav.dismiss-dialog();
+            return true;
+        }
+        if root.speed-dial-open {
+            root.speed-dial-open = false;
+            return true;
+        }
+        if Nav.queue-expansion > 0 {
+            root.set-queue(0);
+            return true;
+        }
+        if Nav.sheet-expansion > 0 {
+            root.set-sheet(0);
+            return true;
+        }
+        if Selection.count > 0 {
+            Selection.clear();
+            return true;
+        }
+        return false;
+    }
+    public function expand-sheet() { root.set-sheet(1); }
+    public function collapse-sheet() { root.set-sheet(0); }
+    public function expand-queue() { root.set-sheet(1); root.set-queue(1); }
+
+    // ---- dialogs on top of everything
+    DialogLayer {
+        width: root.width;
+        height: root.height;
+    }
+
+    // Animation clock: playing indicator (30 frames, 30 ms each) and the wave seek bar. Only
+    // elements that read Anim.* are redrawn, so with neither on screen a tick costs nothing.
+    Timer {
+        interval: 30ms;
+        running: PlaybackState.playing && !Theme.reduce-motion && Theme.shown;
+        triggered => {
+            Anim.frame = mod(Anim.frame + 1, 30);
+            Anim.tick = mod(Anim.tick + 1, 200);
+            if mod(Anim.tick, 7) == 0 { PlaybackState.position-tick(); }
+        }
+    }
+    init => {
+        Anim.playing = PlaybackState.playing;
+        Win.width = self.width;
+        Win.height = self.height;
+    }
+    changed width => { Win.width = self.width; }
+    changed height => { Win.height = self.height; }
+    property <bool> playing-now: PlaybackState.playing;
+    changed playing-now => { Anim.playing = PlaybackState.playing; }
+}
+
+/// LockscreenActivity (activity_lockscreen.xml): blurred backdrop, time + date line,
+/// the uncropped cover, a frosted card with the song, seek bar and skip/play/skip.
+export component LockscreenWindow inherits Window {
+    title: "Coverture";
+    // The system light/dark scheme (Android configuration, desktop OS setting) for the
+    // "automatic" theme.
+    out property <bool> system-dark: StdPalette.color-scheme == ColorScheme.dark;
+    callback system-dark-changed(bool);
+    changed system-dark => { root.system-dark-changed(self.system-dark); }
+    // Platform insets (Android: system bars, cutout, IME) drive the theme insets. Hosts
+    // without insets (desktop) never change these, so Theme.inset-* stay host-controlled.
+    changed safe-area-insets => {
+        Theme.inset-top = self.safe-area-insets.top;
+        Theme.inset-bottom = self.safe-area-insets.bottom;
+        Theme.inset-left = self.safe-area-insets.left;
+        Theme.inset-right = self.safe-area-insets.right;
+    }
+    changed virtual-keyboard-size => { Theme.ime-bottom = self.virtual-keyboard-size.height; }
+    preferred-width: 412px;
+    preferred-height: 915px;
+    default-font-family: Type.family;
+    background: black;
+    // This window's animation clock (globals are per window): drives the wave seek bar.
+    Timer {
+        interval: 30ms;
+        running: PlaybackState.playing && !Theme.reduce-motion && Theme.shown;
+        triggered => {
+            Anim.tick = mod(Anim.tick + 1, 200);
+            if mod(Anim.tick, 7) == 0 { PlaybackState.position-tick(); }
+        }
+    }
+    init => { Anim.playing = PlaybackState.playing; }
+    property <bool> playing-now: PlaybackState.playing;
+    changed playing-now => { Anim.playing = PlaybackState.playing; }
+    Image {
+        width: root.width;
+        height: root.height;
+        source: LockscreenState.backdrop;
+        image-fit: ImageFit.cover;
+    }
+    Rectangle { background: #0000008C; }
+    SwipeGestureHandler {
+    handle-swipe-up: true;
+    swiped => { LockscreenState.unlock(); }
+    VerticalLayout {
+        padding-left: 24px + Theme.inset-left;
+        padding-right: 24px + Theme.inset-right;
+        padding-top: Theme.inset-top;
+        padding-bottom: Theme.inset-bottom;
+        // Time and date side by side; the date goes under the time when they don't fit on one line
+        // (large system font sizes).
+        clock := Rectangle {
+            cache-rendering-hint: true;
+            property <bool> stacked: time.preferred-width + 16px + date.preferred-width > self.width;
+            height: 24px + (self.stacked ? time.preferred-height + date.preferred-height
+                : max(time.preferred-height, date.preferred-height));
+            time := Text {
+                text: LockscreenState.time;
+                // The system font, like the original's TextClock.
+                font-family: "Roboto";
+                font-size: Type.s22 * 1px;
+                font-weight: 700;
+                color: white;
+                y: 24px;
+                x: clock.stacked ? (clock.width - self.preferred-width) / 2
+                    : (clock.width - self.preferred-width - 16px - date.preferred-width) / 2;
+            }
+            date := Text {
+                text: LockscreenState.date;
+                font-family: "Roboto";
+                font-size: Type.s22 * 1px;
+                font-weight: 700;
+                color: #FFFFFFCC;
+                width: min(self.preferred-width, clock.width);
+                overflow: elide;
+                y: clock.stacked ? 24px + time.preferred-height : 24px;
+                x: clock.stacked ? (clock.width - self.width) / 2 : time.x + time.preferred-width + 16px;
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            // fitCenter with the large corner: compute the fitted rectangle from the image size.
+            property <length> avail-w: self.width;
+            property <length> avail-h: self.height - 48px;
+            property <float> iw: PlaybackState.cover.width > 0 ? PlaybackState.cover.width : 1;
+            property <float> ih: PlaybackState.cover.height > 0 ? PlaybackState.cover.height : 1;
+            property <float> s: min(self.avail-w / 1px / self.iw, self.avail-h / 1px / self.ih);
+            // No artwork: the song icon, as in the original.
+            if PlaybackState.cover.width == 0: Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 48px;
+                height: 48px;
+                source: Icons.song-48;
+            }
+            Rectangle {
+                // An explicit position keeps this frame out of the parent's layout info (Slint
+                // folds the constraints of unpositioned children into it), which would otherwise
+                // loop: the parent's size -> this size -> the stretched image -> the parent.
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: parent.iw * parent.s * 1px;
+                height: parent.ih * parent.s * 1px;
+                border-radius: 16px;
+                clip: true;
+                Image {
+                    // Outside a layout an Image keeps its natural pixel size, so stretch it over
+                    // the fitted frame explicitly (the frame already has the image's aspect ratio).
+                    width: parent.width;
+                    height: parent.height;
+                    source: PlaybackState.cover;
+                    image-fit: ImageFit.fill;
+                }
+            }
+        }
+        Rectangle {
+            height: card.preferred-height;
+            // The frosted card, apart from its content: that redraws with the wave, this never does.
+            Rectangle {
+                cache-rendering-hint: true;
+                border-radius: 28px;
+                background: #FFFFFF2E;
+                border-width: 1px;
+                border-color: #FFFFFF1F;
+            }
+            card := VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 16px;
+                padding-bottom: 8px;
+                MarqueeText {
+                    text: PlaybackState.title;
+                    style: { size: Type.label-large-em.size, weight: 700, spacing: Type.label-large-em.spacing, line: Type.label-large-em.line };
+                    height: self.style.line;
+                    text-color: white;
+                    horizontal-alignment: center;
+                }
+                MarqueeText {
+                    text: PlaybackState.artist;
+                    style: Type.body-small;
+                    height: self.style.line;
+                    text-color: #FFFFFFCC;
+                    horizontal-alignment: center;
+                }
+                Rectangle { height: 4px; }
+                WavySeekBar {
+                    seek(ds) => { PlaybackState.seek(ds); }
+                }
+                Rectangle {
+                    height: 96px;
+                    PlaybackControls {
+                        width: min(parent.width, 64px * 2 + 96px + 32px);
+                        show-toggles: false;
+                        spacing: 16px;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 16px;
+            padding-bottom: 16px;
+            Rectangle {
+                width: unlock.preferred-width + 16px;
+                height: unlock.preferred-height + 16px;
+                unlock := Text {
+                    text: Str.lbl_lockscreen_unlock;
+                    font-size: Type.label-medium.size;
+                    letter-spacing: Type.label-medium.spacing;
+                    color: #FFFFFFB3;
+                }
+                TouchArea { clicked => { LockscreenState.unlock(); } }
+            }
+        }
+    }
+    }
+}

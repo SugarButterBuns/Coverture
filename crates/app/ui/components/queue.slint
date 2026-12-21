@@ -1,0 +1,128 @@
+// fragment_queue.xml + QueueAdapter: reorderable queue with swipe-to-remove.
+// Items before the current song are dimmed; the current song is highlighted.
+
+import { Theme, Type, Dims } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Str } from "generated/strings.slint";
+import { Txt } from "basics.slint";
+import { ListView } from "listview.slint";
+import { EditableSongRow } from "rows.slint";
+import { QueueState } from "../contract.slint";
+
+export component QueueList inherits Rectangle {
+    in property <length> bottom-padding: 0px;
+    property <int> drag-index: -1;
+    property <length> drag-dy;
+    // Where the dragged row would land; the rows in between slide over to make room as
+    // it passes them (ItemTouchHelper moves the adapter items live).
+    property <int> drag-target: root.drag-index < 0 ? -1 : clamp(root.drag-index + round(root.drag-dy / 72px), 0, QueueState.rows.length - 1);
+    property <bool> swiping;
+    property <bool> scrolling;
+    // Reorder handles win over scrolling, like ItemTouchHelper.startDrag on ACTION_DOWN. `watch`
+    // is an ancestor of the ListView, so its filter records every touch position before the
+    // Flickable sees the event: a touch on the handle column makes the list non-interactive
+    // for that gesture (unless it is already scrolling), so the press reaches the handle at once
+    // instead of being held back and the drag never gets intercepted.
+    property <bool> on-handles: watch.has-hover && !root.scrolling
+        && (Theme.rtl ? watch.mouse-x < 12px + 48px + 4px : watch.mouse-x > watch.width - 12px - 48px - 4px);
+    watch := TouchArea {
+        // Touch sequences end with an Exit: the gesture is over, clear its state (also covers a
+        // row that went away mid-gesture without reporting its end).
+        changed has-hover => {
+            if !self.has-hover {
+                root.scrolling = false;
+                root.swiping = false;
+                root.drag-index = -1;
+                root.drag-dy = 0;
+            }
+        }
+        lv := ListView {
+            interactive: root.drag-index < 0 && !root.swiping && !root.on-handles;
+            flicked => { root.scrolling = true; }
+            // `z` must be on the repeated element itself: it only orders siblings, and each row's
+            // siblings are the other rows' VerticalLayouts.
+            for row[i] in QueueState.rows: VerticalLayout {
+                z: root.drag-index == i ? 5 : 0;
+                Rectangle {
+                    height: 72px;
+                    EditableSongRow {
+                        y: root.drag-index == i ? root.drag-dy
+                            : root.drag-index >= 0 && i > root.drag-index && i <= root.drag-target ? -72px
+                            : root.drag-index >= 0 && i < root.drag-index && i >= root.drag-target ? 72px
+                            : 0px;
+                        // Neighbours glide; the dragged row follows the finger, and everything
+                        // snaps back at once on drop (the moved rows arrive before the next frame).
+                        animate y { duration: root.drag-index >= 0 && root.drag-index != i ? 150ms : 0ms; easing: ease-out; }
+                        item: {
+                            kind: row.kind, id: row.id, type: row.type, title: row.title, title-key: row.title-key,
+                            subtitle: row.subtitle, subtitle-key: row.subtitle-key, info: row.info,
+                            count-a: row.count-a, count-b: row.count-b, number: row.number, extra: row.extra,
+                            cover: row.cover, active: i == QueueState.current-index, selected: row.selected,
+                            dimmed: i < QueueState.current-index,
+                        };
+                        index: i;
+                        dragging: root.drag-index == i;
+                        clicked => { QueueState.item-clicked(i); }
+                        remove => { QueueState.remove-row(i); }
+                        swipe-active(on) => { root.swiping = on; }
+                        drag-start => {
+                            // Stop any fling still moving the list under the dragged row.
+                            lv.content-y = lv.content-y;
+                            root.drag-index = i;
+                            root.drag-dy = 0;
+                        }
+                        drag-move(d) => { root.drag-dy = d; }
+                        drag-end => {
+                            if root.drag-index == i {
+                                let target = root.drag-target;
+                                root.drag-index = -1;
+                                root.drag-dy = 0;
+                                if target != i { QueueState.move-row(i, target); }
+                            }
+                        }
+                    }
+                }
+                if i == QueueState.rows.length - 1: Rectangle { height: root.bottom-padding; }
+            }
+        }
+    }
+    property <length> max-scroll: max(0px, QueueState.rows.length * 72px + root.bottom-padding - lv.height);
+    /// Scroll so the current song is at the top (QueueFragment's initial scrollToPosition).
+    public function scroll-to-current() {
+        lv.content-y = -min(root.max-scroll, max(0, QueueState.current-index) * 72px);
+    }
+    /// QueueFragment.updateQueue: scroll only if the row is not fully visible, bringing it to
+    /// the top so the upcoming songs show.
+    function reveal(index: int) {
+        let top = index * 72px;
+        if index >= 0 && (top < -lv.content-y || top + 72px > -lv.content-y + lv.height) {
+            lv.content-y = -min(root.max-scroll, top);
+        }
+    }
+    init => { root.scroll-to-current(); }
+    property <int> scroll-serial: QueueState.scroll-serial;
+    changed scroll-serial => {
+        if root.drag-index < 0 { root.reveal(QueueState.scroll-index); }
+    }
+}
+
+/// The queue sheet's peeking handle ("Queue" + drag bar).
+export component QueueHandle inherits Rectangle {
+    height: 64px;
+    Rectangle {
+        y: 14px;
+        width: 32px;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.palette.on-surface-variant;
+    }
+    Txt {
+        y: 22px;
+        height: 32px;
+        width: root.width;
+        text: Str.lbl_queue;
+        style: Type.label-large-em;
+        color: Theme.palette.on-surface-variant;
+        horizontal-alignment: center;
+    }
+}

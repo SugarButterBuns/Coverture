@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-az/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">İndi səslənir</string>
+    <string name="lbl_start_playback">Səsləndirməni başlat</string>
+    <string name="lng_widget">Musiqi səslənməsinə bax və idarə et</string>
+    <string name="def_playback">Mahnı səsləndirilmir</string>
+    <string name="desc_change_repeat">Təkrar rejimini dəyişdir</string>
+    <string name="desc_no_cover">Albom qapağı</string>
+    <string name="desc_album_cover">%s üçün albom qapağı</string>
+    <string name="desc_play_pause">Səsləndir və ya dayandır</string>
+    <string name="desc_shuffle">Qarışdırmanı yandır və ya söndür</string>
+    <string name="desc_skip_next">Sonrakı mahnıya keç</string>
+    <string name="desc_skip_prev">Axırdakı mahnıya keç</string>
+    <string name="lbl_indexer">Musiqi yüklənir</string>
+    <string name="lbl_indexing">Musiqi yüklənir</string>
+    <string name="lng_indexing">Musiqi kitabxananız yüklənir…</string>
+    <string name="fmt_indexing">Musiqi kitabxanası yüklənir... (%1$d/%2$d)</string>
+    <string name="lbl_observing">Musiqi kitabxanası yoxlanılır</string>
+    <string name="lng_observing">Musiqi kitabxananız dəyişikliklər üçün yoxlanılır…</string>
+    <string name="lbl_queue">Növbə</string>
+    <string name="lbl_shuffle_shortcut_short">Qarışdır</string>
+    <string name="lbl_shuffle_shortcut_long">Hamısını qarışdır</string>
+    <string name="lng_tasker_start">Auxio-nu əvvəldən saxlanmış vəziyyətdən istifadə edərək başlatmaq. Saxlanmış vəziyyət mövcud deyilsə, büyün mahnılar qarışdırılacaq. Səsləndirmə dərhal başlayacaq.\n\nXƏBƏRDARLIQ: Bu xidmətdən istifadə edərkən diqqətli olun, onu bağlasanız və sonra yenidən istifadə etməyə cəhd etsəniz, ehtimal ki, proqram çökəcək.</string>
+    <string name="err_no_app">Bu tapşırığı yerinə yetirə biləcək proqram tapılmadı</string>
+    <string name="lbl_copied">Kopyalandı</string>
+    <string name="lbl_all_songs">Bütün mahnılar</string>
+    <string name="lbl_songs">Mahnılar</string>
+    <string name="lbl_albums">Albomlar</string>
+    <string name="lbl_artists">İfaçılar</string>
+    <string name="lbl_genres">Janrlar</string>
+    <string name="lbl_playlists">Pleylistlər</string>
+    <string name="lbl_more">Daha çox</string>
+    <string name="lbl_search">Axtarış</string>
+</resources>

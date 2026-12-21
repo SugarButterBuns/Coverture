@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-sq/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Tani po luan</string>
+    <string name="lbl_start_playback">Fillo riprodhimin</string>
+    <string name="lng_widget">Shikoni dhe kontrolloni riprodhimin e muzikës</string>
+    <string name="def_playback">Nuk po luhet muzikë</string>
+    <string name="desc_change_repeat">Ndryshoni mënyrën e përsëritjes</string>
+    <string name="desc_no_cover">Kopertina e albumit</string>
+    <string name="desc_album_cover">Kopertina e albumit për %s</string>
+    <string name="desc_play_pause">Luaj ose ndalo</string>
+    <string name="desc_shuffle">Aktivizoni ose çaktivizoni përzierjen</string>
+    <string name="desc_skip_next">Kaloni te kënga tjetër</string>
+    <string name="desc_skip_prev">Kaloni te kënga e fundit</string>
+    <string name="lbl_indexer">Ngarkimi i muzikës</string>
+    <string name="lbl_indexing">Duke ngarkuar muzikën</string>
+    <string name="lng_indexing">Biblioteka juaj muzikore po ngarkohet…</string>
+    <string name="fmt_indexing">Duke ngarkuar bibliotekën tuaj muzikore… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Monitorimi i bibliotekës muzikore</string>
+    <string name="lng_observing">Duke monitoruar bibliotekën tuaj të muzikës për ndryshime…</string>
+    <string name="lbl_queue">Radhë</string>
+    <string name="lbl_shuffle_shortcut_short">Përziej</string>
+    <string name="lbl_shuffle_shortcut_long">Përziej të gjitha</string>
+    <string name="lng_tasker_start">Nis Auxio duke përdorur gjendjen e ruajtur më parë. Nëse nuk ka një gjendje të ruajtur, të gjitha këngët do të luhen në mënyrë të rastësishme. Riprodhimi do të fillojë menjëherë. \n\nKUJDES: Kini kujdes kur kontrolloni këtë shërbim; nëse e mbyllni dhe pastaj përpiqeni ta përdorni përsëri, ka mundësi që aplikacioni të bllokohet.</string>
+    <string name="err_no_app">Nuk u gjet asnjë aplikacion që mund ta përballojë këtë detyrë</string>
+    <string name="lbl_copied">E kopjuar</string>
+    <string name="lbl_all_songs">Të gjitha këngët</string>
+    <string name="lbl_songs">Këngët</string>
+    <string name="lbl_albums">Albumet</string>
+    <string name="lbl_artists">Artistët</string>
+    <string name="lbl_genres">Zhanret</string>
+    <string name="lbl_playlists">Listat e dëgjimit</string>
+    <string name="lbl_more">Më shumë</string>
+    <string name="lbl_search">Kërko</string>
+</resources>

@@ -1,0 +1,343 @@
+// detail/*DetailFragment + fragment_detail.xml variants:
+// - default (short height): compact header (80dp cover + text), play/shuffle in the toolbar
+// - h480dp: big centered cover, text, play/shuffle buttons, collapsing into the toolbar
+// - w600dp: two panes (header pane on the start side, list on the end side)
+
+import { Theme, Type, Dims } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Str } from "generated/strings.slint";
+import { StrKey } from "lookup.slint";
+import { Txt, Para, Icon, IconButton, Button, ButtonStyle, Divider, StateLayer } from "../components/basics.slint";
+import { Toolbar, SelectionToolbar } from "../components/chrome.slint";
+import { MusicList, ListView } from "../components/listview.slint";
+import { EditableSongRow, Fmt } from "../components/rows.slint";
+import { CoverView } from "../components/cover.slint";
+import { DetailState, DetailHeader, MusicType, Nav, Selection, RowKind } from "../contract.slint";
+
+component HeaderTexts inherits VerticalLayout {
+    in property <DetailHeader> h;
+    in property <bool> big: false;
+    in property <TextHorizontalAlignment> align: Theme.start-align;
+    Txt {
+        text: StrKey.get(root.h.type-key);
+        style: Type.label-medium-em;
+        color: Theme.palette.secondary;
+        horizontal-alignment: root.align;
+    }
+    Txt {
+        text: root.h.name != "" ? root.h.name : StrKey.get(root.h.name-key);
+        style: root.big ? Type.title-large-em : Type.label-large-em;
+        horizontal-alignment: root.align;
+    }
+    if root.h.subhead != "": Rectangle {
+        height: sub.preferred-height;
+        sub := Txt {
+            width: parent.width;
+            text: root.h.subhead;
+            style: root.big ? Type.body-large : Type.body-small;
+            color: Theme.text-secondary;
+            horizontal-alignment: root.align;
+        }
+        TouchArea {
+            enabled: root.h.type == MusicType.album;
+            clicked => { DetailState.subhead-clicked(); }
+        }
+    }
+    Txt {
+        text: Fmt.info(root.h.info, root.h.date, "", root.h.count-a, root.h.count-b, root.h.extra);
+        style: root.big ? Type.body-large : Type.body-small;
+        color: Theme.text-secondary;
+        horizontal-alignment: root.align;
+    }
+}
+
+component PlayShuffleButtons inherits HorizontalLayout {
+    spacing: 8px;
+    Button {
+        horizontal-stretch: 1;
+        kind: ButtonStyle.tonal;
+        text: Str.lbl_play;
+        icon: Icons.play-24;
+        has-icon: true;
+        enabled: DetailState.header.playable;
+        clicked => { DetailState.play(); }
+    }
+    Button {
+        horizontal-stretch: 1;
+        kind: ButtonStyle.filled;
+        text: Str.lbl_shuffle;
+        icon: Icons.shuffle-off-24;
+        has-icon: true;
+        enabled: DetailState.header.playable;
+        clicked => { DetailState.shuffle(); }
+    }
+}
+
+/// Playlist editing list: editable rows with handles (drag to reorder, swipe to delete).
+/// See QueueList for how handle drags win over scrolling.
+component EditList inherits Rectangle {
+    in property <length> top-padding;
+    in property <length> bottom-padding;
+    /// Shared with the header, which is positioned by it.
+    in-out property <length> scroll-y;
+    property <int> drag-index: -1;
+    property <length> drag-dy;
+    // Where the dragged row would land; the rows in between slide over to make room as
+    // it passes them (ItemTouchHelper moves the adapter items live).
+    property <int> drag-target: root.drag-index < 0 ? -1 : clamp(root.drag-index + round(root.drag-dy / 72px), 0, DetailState.rows.length - 1);
+    property <bool> swiping;
+    property <bool> scrolling;
+    property <bool> on-handles: watch.has-hover && !root.scrolling
+        && (Theme.rtl ? watch.mouse-x < 12px + 48px + 4px : watch.mouse-x > watch.width - 12px - 48px - 4px);
+    watch := TouchArea {
+        changed has-hover => {
+            if !self.has-hover {
+                root.scrolling = false;
+                root.swiping = false;
+                root.drag-index = -1;
+                root.drag-dy = 0;
+            }
+        }
+        lv := ListView {
+            content-y <=> root.scroll-y;
+            interactive: root.drag-index < 0 && !root.swiping && !root.on-handles;
+            flicked => { root.scrolling = true; }
+            for row[i] in DetailState.rows: VerticalLayout {
+                // On the repeated element: `z` only orders siblings.
+                z: root.drag-index == i ? 5 : 0;
+                if i == 0: Rectangle { height: root.top-padding; }
+                if row.kind == RowKind.song || row.kind == RowKind.editable-song: Rectangle {
+                    height: 72px;
+                    EditableSongRow {
+                        y: root.drag-index == i ? root.drag-dy
+                            : root.drag-index >= 0 && i > root.drag-index && i <= root.drag-target ? -72px
+                            : root.drag-index >= 0 && i < root.drag-index && i >= root.drag-target ? 72px
+                            : 0px;
+                        // Neighbours glide; the dragged row follows the finger, and everything
+                        // snaps back at once on drop (the moved rows arrive before the next frame).
+                        animate y { duration: root.drag-index >= 0 && root.drag-index != i ? 150ms : 0ms; easing: ease-out; }
+                        item: row;
+                        index: i;
+                        dragging: root.drag-index == i;
+                        remove => { DetailState.remove-row(i); }
+                        swipe-active(on) => { root.swiping = on; }
+                        drag-start => {
+                            lv.content-y = lv.content-y;
+                            root.drag-index = i;
+                            root.drag-dy = 0;
+                        }
+                        drag-move(d) => { root.drag-dy = d; }
+                        drag-end => {
+                            if root.drag-index == i {
+                                let target = root.drag-target;
+                                root.drag-index = -1;
+                                root.drag-dy = 0;
+                                if target != i { DetailState.move-row(i, target); }
+                            }
+                        }
+                    }
+                }
+                if row.kind != RowKind.song && row.kind != RowKind.editable-song: Rectangle {
+                    height: 48px;
+                    Txt {
+                        x: 16px;
+                        width: parent.width - 32px;
+                        text: Fmt.title(row);
+                        style: Type.label-large-em;
+                        color: Theme.palette.secondary;
+                    }
+                }
+                if i == DetailState.rows.length - 1: Rectangle { height: root.bottom-padding; }
+            }
+        }
+    }
+}
+
+export component DetailScreen inherits Rectangle {
+    in property <length> bottom-padding: 0px;
+    background: Theme.palette.surface;
+    property <DetailHeader> h: DetailState.header;
+    property <bool> two-pane: root.width >= 600px;
+    property <bool> big: !two-pane && root.height >= 480px;
+    property <bool> selecting: Selection.count > 0;
+    property <length> scroll-y;
+    property <length> toolbar-h: Theme.inset-top + Dims.toolbar-height;
+    // Header heights
+    property <length> big-cover: Dims.hero-large;
+    property <length> big-header-h: 16px + big-cover + 16px + measure.preferred-height + 12px + 40px + 12px;
+    measure := HeaderTexts {
+        visible: false;
+        width: root.width - 32px;
+        h: root.h;
+        big: true;
+    }
+    property <length> compact-header-h: 16px + 80px + 16px;
+    property <length> header-h: two-pane ? 0px : (big ? big-header-h : compact-header-h);
+    // Title fades into the toolbar once the name scrolled away.
+    property <bool> collapsed: -scroll-y > header-h - 48px;
+
+    // List
+    list-area := Rectangle {
+        x: root.two-pane ? (Theme.rtl ? 0px : root.width * 0.4) : 0px;
+        y: root.toolbar-h + (root.two-pane ? 1px : 0px);
+        width: root.two-pane ? root.width * 0.6 : root.width;
+        height: root.height - self.y;
+        if !DetailState.editing: MusicList {
+            rows: DetailState.rows;
+            bottom-padding: root.bottom-padding;
+            top-padding: root.header-h + 1px;
+            scroll-y <=> root.scroll-y;
+            popup-text(i) => { return DetailState.popup-text(i); }
+            clicked(id) => { DetailState.item-clicked(id); }
+            long-pressed(id) => { DetailState.item-long-pressed(id); }
+            menu(id) => { DetailState.item-menu(id); }
+            sort(id) => { DetailState.header-sort(id); }
+            edit => { DetailState.header-edit(); }
+        }
+        if DetailState.editing: EditList {
+            top-padding: root.header-h + 1px;
+            bottom-padding: root.bottom-padding;
+            scroll-y <=> root.scroll-y;
+        }
+    }
+
+    // Single pane header scrolling with the list (CollapsingToolbarLayout)
+    if !root.two-pane: Rectangle {
+        y: root.toolbar-h + root.scroll-y;
+        height: root.header-h + 1px;
+        background: Theme.palette.surface;
+        if root.big: Rectangle {
+            CoverView {
+                x: (parent.width - self.width) / 2;
+                y: 16px;
+                width: root.big-cover;
+                height: root.big-cover;
+                cover: root.h.cover;
+                type: root.h.type;
+                circular: root.h.type == MusicType.artist;
+                corner: Theme.cover-corner-xl;
+                show-indicator: false;
+                icon-size: 96px;
+            }
+            big-texts := HeaderTexts {
+                height: self.preferred-height;
+                x: 16px;
+                y: 16px + root.big-cover + 16px;
+                width: parent.width - 32px;
+                h: root.h;
+                big: true;
+            }
+            PlayShuffleButtons {
+                x: 16px;
+                y: big-texts.y + big-texts.preferred-height + 12px;
+                width: parent.width - 32px;
+                height: 40px;
+            }
+        }
+        if !root.big: Rectangle {
+            CoverView {
+                x: Theme.mx(16px, self.width, root.width);
+                y: 16px;
+                width: 80px;
+                height: 80px;
+                cover: root.h.cover;
+                type: root.h.type;
+                circular: root.h.type == MusicType.artist;
+                corner: Theme.cover-corner-xl;
+                show-indicator: false;
+                icon-size: 40px;
+            }
+            HeaderTexts {
+                x: Theme.mx(16px + 80px + 16px, self.width, root.width);
+                y: 16px;
+                height: 80px;
+                width: parent.width - 16px - 80px - 16px - 16px;
+                alignment: center;
+                h: root.h;
+            }
+        }
+        Divider {
+            y: parent.height - 1px;
+            width: 100%;
+        }
+    }
+
+    // Two-pane header (layout-w600dp)
+    if root.two-pane: Rectangle {
+        x: Theme.rtl ? root.width * 0.6 : 0px;
+        y: root.toolbar-h + 1px;
+        width: root.width * 0.4;
+        height: root.height - self.y;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 16px;
+            alignment: start;
+            HorizontalLayout {
+                alignment: start;
+                CoverView {
+                    width: Dims.hero-medium;
+                    height: Dims.hero-medium;
+                    cover: root.h.cover;
+                    type: root.h.type;
+                    circular: root.h.type == MusicType.artist;
+                    corner: Theme.cover-corner-xl;
+                    show-indicator: false;
+                    icon-size: 64px;
+                }
+            }
+            HeaderTexts {
+                h: root.h;
+                big: true;
+            }
+            PlayShuffleButtons { height: 40px; }
+        }
+    }
+
+    // Toolbar (MultiToolbar: normal / selection / edit)
+    Rectangle {
+        y: 0;
+        height: root.toolbar-h;
+        background: root.collapsed || root.two-pane ? Theme.palette.surface-container : Theme.palette.surface;
+        animate background { duration: Theme.anim-short; }
+        if !root.selecting && !DetailState.editing: Toolbar {
+            y: Theme.inset-top;
+            has-nav: true;
+            nav-icon: Icons.back-24;
+            title: root.collapsed || root.two-pane ? (root.h.name != "" ? root.h.name : StrKey.get(root.h.name-key)) : "";
+            // toolbar_detail: play/shuffle become toolbar actions when the header has no buttons.
+            actions: !root.big && !root.two-pane ? [
+                { id: "play", icon: Icons.play-24, label: Str.lbl_play },
+                { id: "shuffle", icon: Icons.shuffle-off-24, label: Str.lbl_shuffle },
+            ] : [];
+            actions-enabled: root.h.playable;
+            has-overflow: true;
+            nav-clicked => { Nav.back(); }
+            action(id) => {
+                if id == "play" { DetailState.play(); } else { DetailState.shuffle(); }
+            }
+            overflow => { DetailState.menu-action("menu"); }
+        }
+        if root.selecting && !DetailState.editing: SelectionToolbar {
+            y: Theme.inset-top;
+            count: Selection.count;
+            nav-clicked => { Selection.clear(); }
+            action(id) => {
+                if id == "play_next" { Selection.play-next(); } else { Selection.add-to-playlist(); }
+            }
+            overflow => { Selection.action("menu"); }
+        }
+        if DetailState.editing: Toolbar {
+            y: Theme.inset-top;
+            has-nav: true;
+            nav-icon: Icons.close-24;
+            title: Str.fmt_editing(root.h.name);
+            actions: [{ id: "save", icon: Icons.save-24, label: Str.lbl_save }];
+            nav-clicked => { DetailState.cancel-edit(); }
+            action(id) => { DetailState.save-edit(); }
+        }
+        if root.two-pane: Divider {
+            y: parent.height - 1px;
+            width: 100%;
+        }
+    }
+}

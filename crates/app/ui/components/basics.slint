@@ -1,0 +1,746 @@
+// Basic Material 3 building blocks used everywhere (text, icons, buttons, toggles, dividers…).
+
+import { Theme, Type, TextStyle, Dims, Anim } from "../theme.slint";
+import { Icons } from "../icons.slint";
+
+/// Text with a Material text appearance. Single line, elided, start-aligned by default.
+export component Txt inherits Text {
+    in property <TextStyle> style: Type.body-medium;
+    font-size: style.size;
+    font-weight: style.weight;
+    letter-spacing: style.spacing;
+    color: Theme.text-primary;
+    horizontal-alignment: Theme.start-align;
+    vertical-alignment: center;
+    overflow: elide;
+    wrap: no-wrap;
+}
+
+/// Multi-line wrapped text.
+export component Para inherits Text {
+    in property <TextStyle> style: Type.body-medium;
+    font-size: style.size;
+    font-weight: style.weight;
+    letter-spacing: style.spacing;
+    color: Theme.text-primary;
+    horizontal-alignment: Theme.start-align;
+    wrap: word-wrap;
+}
+
+/// A single-line text that scrolls horizontally ("marquee") when it doesn't fit, like the
+/// Android `ellipsize="marquee"` text views of the playback screens.
+export component MarqueeText inherits Rectangle {
+    in property <string> text;
+    in property <TextStyle> style: Type.body-medium;
+    in property <color> text-color: Theme.text-primary;
+    in property <TextHorizontalAlignment> horizontal-alignment: Theme.start-align;
+    in property <bool> running: true;
+    clip: true;
+    min-height: inner.preferred-height;
+    preferred-height: inner.preferred-height;
+    property <length> overflow: max(0px, inner.preferred-width - root.width);
+    property <length> gap: 48px;
+    property <float> phase;
+    // While scrolling, the text is drawn once into a texture that then only moves: shaping and
+    // drawing its glyphs again for every frame took a sixth of a phone's frame time. Not past
+    // 4000 px, which some GPUs cannot hold in one texture.
+    property <bool> cached: root.scrolling && inner.preferred-width + root.gap < 4000phx;
+    inner := Text {
+        cache-rendering-hint: root.cached;
+        text: root.text;
+        font-size: style.size;
+        font-weight: style.weight;
+        letter-spacing: style.spacing;
+        color: root.text-color;
+        wrap: no-wrap;
+        overflow: clip;
+        vertical-alignment: center;
+        height: parent.height;
+        width: max(self.preferred-width, root.width);
+        horizontal-alignment: root.overflow > 0 ? TextHorizontalAlignment.left : root.horizontal-alignment;
+        x: root.overflow > 0 ? -root.phase * (self.preferred-width + root.gap) : 0px;
+    }
+    if root.overflow > 0 && root.phase > 0: Text {
+        cache-rendering-hint: root.cached;
+        text: root.text;
+        font-size: style.size;
+        font-weight: style.weight;
+        letter-spacing: style.spacing;
+        color: root.text-color;
+        wrap: no-wrap;
+        vertical-alignment: center;
+        height: parent.height;
+        x: inner.x + inner.preferred-width + root.gap;
+    }
+    // ~30 px/s scroll, 1.2 s pause at the start of each loop (Android marquee feel).
+    property <duration> cycle: (inner.preferred-width + root.gap) / 30px * 1s;
+    // While paused, rest at the start after a few passes (Android's default marquee repeat limit):
+    // each step redraws the window, which kept a fifth of a phone's CPU core busy for nothing.
+    property <int> paused-passes: 0;
+    out property <bool> scrolling: root.running && root.overflow > 0 && !Theme.reduce-motion && Theme.shown
+        && (Anim.playing || root.paused-passes < 3);
+    property <duration> t: 0ms;
+    function restart() {
+        root.t = 0ms;
+        root.phase = 0;
+        root.paused-passes = 0;
+    }
+    changed text => { root.restart(); }
+    // Pausing or resuming, and showing the window again, allow new passes from where the text is.
+    property <bool> playing: Anim.playing;
+    changed playing => { root.paused-passes = 0; }
+    property <int> shown-count: Theme.shown-count;
+    changed shown-count => { root.paused-passes = 0; }
+    function step() {
+        root.t += 30ms;
+        if root.t > 1200ms {
+            root.phase = (root.t - 1200ms) / root.cycle;
+            if root.phase >= 1.0 {
+                root.phase = 0;
+                root.t = 0ms;
+                if !Anim.playing { root.paused-passes += 1; }
+            }
+        }
+    }
+    // While music plays, scroll with the window's clock: a timer of its own would double the
+    // number of redraws.
+    property <int> tick: root.scrolling ? Anim.tick : 0;
+    changed tick => {
+        if root.scrolling && Anim.playing { root.step(); }
+    }
+    Timer {
+        interval: 30ms;
+        running: root.scrolling && !Anim.playing;
+        triggered => { root.step(); }
+    }
+}
+
+/// A tinted icon (vector drawable converted to SVG).
+export component Icon inherits Image {
+    in property <color> tint: Theme.palette.on-surface-variant;
+    colorize: tint;
+    width: 24px;
+    height: 24px;
+    image-fit: contain;
+}
+
+/// Pressed/hover feedback layer (the Material ripple, simplified to a state layer).
+export component StateLayer inherits Rectangle {
+    in property <bool> pressed;
+    in property <bool> hovered;
+    in property <color> base: Theme.palette.on-surface;
+    background: pressed ? base.transparentize(0.88) : hovered ? base.transparentize(0.92) : transparent;
+    animate background { duration: 90ms; }
+}
+
+/// A full-size touch handler with a state layer, used as the background of clickable rows.
+export component Clickable inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <color> ripple-base: Theme.palette.on-surface;
+    callback clicked();
+    callback long-pressed();
+    out property <bool> pressed: ta.pressed;
+    StateLayer {
+        width: 100%;
+        height: 100%;
+        border-radius: root.border-radius;
+        pressed: ta.pressed && root.enabled;
+        hovered: ta.has-hover && root.enabled;
+        base: root.ripple-base;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+        // Long press: Slint has no built-in long-press; emulate it with a timer.
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                lp.running = true;
+                lp.fired = false;
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                lp.running = false;
+            }
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
+                root.long-pressed();
+            }
+        }
+        moved => {
+            if abs(self.mouse-x - self.pressed-x) > 8px || abs(self.mouse-y - self.pressed-y) > 8px {
+                lp.running = false;
+            }
+        }
+    }
+    lp := Timer {
+        property <bool> fired;
+        interval: 500ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            self.fired = true;
+            root.long-pressed();
+        }
+    }
+    @children
+}
+
+export enum ButtonStyle { standard, filled, tonal, outlined, text }
+
+/// Material 3 (expressive) icon button. `standard` = transparent container.
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <ButtonStyle> kind: ButtonStyle.standard;
+    in property <bool> enabled: true;
+    /// Checkable (toggle) buttons: checked colours follow sel_checkable_icon / _outline.
+    in property <bool> checkable: false;
+    in property <bool> checked: false;
+    in property <length> icon-size: 24px;
+    in property <length> container-width: 40px;
+    in property <length> container-height: 40px;
+    in property <length> radius: self.container-height / 2;
+    in property <color> icon-color: kind == ButtonStyle.filled ? Theme.palette.on-primary
+        : kind == ButtonStyle.tonal ? Theme.palette.on-secondary-container
+        : checkable && checked ? Theme.palette.primary : Theme.palette.on-surface-variant;
+    in property <color> container-color: kind == ButtonStyle.filled ? Theme.palette.primary
+        : kind == ButtonStyle.tonal ? Theme.palette.secondary-container
+        : kind == ButtonStyle.outlined ? Theme.palette.surface-container-low : transparent;
+    in property <string> accessible-name;
+    callback clicked();
+    width: max(48px, container-width);
+    height: max(48px, container-height);
+    accessible-role: button;
+    accessible-label: accessible-name;
+    accessible-action-default => { root.clicked(); }
+    container := Rectangle {
+        width: root.container-width;
+        height: root.container-height;
+        border-radius: root.radius;
+        background: root.container-color;
+        border-width: root.kind == ButtonStyle.outlined ? 1px : 0px;
+        border-color: root.checkable && root.checked ? Theme.palette.primary : Theme.palette.outline;
+        opacity: root.enabled ? 1 : 0.38;
+        animate border-radius { duration: Theme.anim-short; easing: ease-out; }
+        animate background { duration: Theme.anim-short; }
+        StateLayer {
+            border-radius: parent.border-radius;
+            pressed: ta.pressed && root.enabled;
+            hovered: ta.has-hover && root.enabled;
+            base: root.icon-color;
+        }
+        Icon {
+            source: root.icon;
+            width: root.icon-size;
+            height: root.icon-size;
+            tint: root.icon-color;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Material 3 (expressive) text button family: filled / tonal / outlined / text.
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <ButtonStyle> kind: ButtonStyle.filled;
+    in property <bool> enabled: true;
+    /// Used by connected button groups to square inner corners.
+    in property <length> radius-start: self.height / 2;
+    in property <length> radius-end: self.height / 2;
+    in property <bool> checked: false;
+    in property <length> horizontal-padding: kind == ButtonStyle.text ? 12px : 24px;
+    callback clicked();
+    property <color> fg: !enabled ? Theme.palette.on-surface.transparentize(0.62)
+        : kind == ButtonStyle.filled ? Theme.palette.on-primary
+        : kind == ButtonStyle.tonal ? Theme.palette.on-secondary-container
+        : kind == ButtonStyle.outlined ? Theme.palette.on-surface-variant
+        : Theme.palette.primary;
+    property <color> bg: !enabled ? (kind == ButtonStyle.text || kind == ButtonStyle.outlined ? transparent : Theme.palette.on-surface.transparentize(0.88))
+        : kind == ButtonStyle.filled ? Theme.palette.primary
+        : kind == ButtonStyle.tonal ? Theme.palette.secondary-container
+        : transparent;
+    height: 40px;
+    min-width: 48px;
+    preferred-width: lay.preferred-width;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    bgr := Rectangle {
+        width: 100%;
+        height: 100%;
+        background: root.bg;
+        border-top-left-radius: Theme.rtl ? root.radius-end : root.radius-start;
+        border-bottom-left-radius: Theme.rtl ? root.radius-end : root.radius-start;
+        border-top-right-radius: Theme.rtl ? root.radius-start : root.radius-end;
+        border-bottom-right-radius: Theme.rtl ? root.radius-start : root.radius-end;
+        border-width: root.kind == ButtonStyle.outlined ? 1px : 0px;
+        border-color: Theme.palette.outline-variant;
+        StateLayer {
+            border-top-left-radius: parent.border-top-left-radius;
+            border-bottom-left-radius: parent.border-bottom-left-radius;
+            border-top-right-radius: parent.border-top-right-radius;
+            border-bottom-right-radius: parent.border-bottom-right-radius;
+            pressed: ta.pressed && root.enabled;
+            hovered: ta.has-hover && root.enabled;
+            base: root.fg;
+        }
+    }
+    lay := HorizontalLayout {
+        padding-left: root.horizontal-padding;
+        padding-right: root.horizontal-padding;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: Icon {
+            source: root.icon;
+            tint: root.fg;
+            width: 20px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+        }
+        Txt {
+            text: root.text;
+            style: Type.label-large-em;
+            color: root.fg;
+            horizontal-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Material 3 switch (MaterialSwitch).
+export component Switch inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
+    background: checked ? Theme.palette.primary : Theme.palette.surface-container-highest;
+    border-width: checked ? 0px : 2px;
+    border-color: Theme.palette.outline;
+    opacity: enabled ? 1 : 0.38;
+    animate background { duration: Theme.anim-short; }
+    thumb := Rectangle {
+        property <length> size: root.checked ? 24px : (ta.pressed ? 28px : 16px);
+        width: size;
+        height: size;
+        border-radius: size / 2;
+        x: (root.checked != Theme.rtl) ? root.width - 4px - 24px + (24px - size) / 2 : 8px - (size - 16px) / 2;
+        y: (root.height - size) / 2;
+        background: root.checked ? Theme.palette.on-primary : Theme.palette.outline;
+        animate x, width, height { duration: Theme.anim-short; easing: ease-out; }
+        if root.checked: Icon {
+            source: Icons.check-24;
+            width: 16px;
+            height: 16px;
+            tint: Theme.palette.on-primary-container;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+/// Material 3 checkbox (18px box in a 48px target).
+export component CheckBox inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 48px;
+    height: 48px;
+    box := Rectangle {
+        width: 18px;
+        height: 18px;
+        border-radius: 2px;
+        border-width: root.checked ? 0px : 2px;
+        border-color: Theme.palette.on-surface-variant;
+        background: root.checked ? Theme.palette.primary : transparent;
+        if root.checked: Icon {
+            source: Icons.check-20;
+            width: 16px;
+            height: 16px;
+            tint: Theme.palette.on-primary;
+        }
+    }
+    StateLayer {
+        width: 40px;
+        height: 40px;
+        border-radius: 20px;
+        pressed: ta.pressed;
+        hovered: ta.has-hover;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+/// Material 3 radio button.
+export component RadioButton inherits Rectangle {
+    in property <bool> checked;
+    callback clicked();
+    width: 48px;
+    height: 48px;
+    Rectangle {
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        border-width: 2px;
+        border-color: root.checked ? Theme.palette.primary : Theme.palette.on-surface-variant;
+        Rectangle {
+            width: root.checked ? 10px : 0px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: Theme.palette.primary;
+            animate width { duration: Theme.anim-short; }
+        }
+    }
+    StateLayer {
+        width: 40px;
+        height: 40px;
+        border-radius: 20px;
+        pressed: ta.pressed;
+        hovered: ta.has-hover;
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.palette.outline-variant;
+}
+
+export component VDivider inherits Rectangle {
+    width: 1px;
+    background: Theme.palette.outline-variant;
+}
+
+/// Outlined card (Widget.Material3.CardView.Outlined, the default MaterialCardView style).
+export component Card inherits Rectangle {
+    in property <bool> filled: false;
+    border-radius: 12px;
+    border-width: filled ? 0px : 1px;
+    border-color: Theme.palette.outline-variant;
+    background: filled ? Theme.palette.surface-container-highest : Theme.palette.surface;
+    clip: true;
+}
+
+/// Section header text (Widget.Auxio.TextView.Header).
+export component HeaderText inherits Rectangle {
+    in property <string> text;
+    min-height: 48px;
+    Txt {
+        x: 16px;
+        width: parent.width - 32px;
+        height: parent.height;
+        text: root.text;
+        style: Type.label-large-em;
+        color: Theme.palette.secondary;
+    }
+}
+
+/// Material 3 filter chip (Widget.Auxio.Chip.Filter).
+export component FilterChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback clicked();
+    height: 32px;
+    border-radius: 8px;
+    border-width: checked ? 0px : 1px;
+    border-color: Theme.palette.outline-variant;
+    background: checked ? Theme.palette.secondary-container : transparent;
+    preferred-width: lay.preferred-width;
+    min-width: lay.min-width;
+    lay := HorizontalLayout {
+        padding-left: root.checked ? 8px : 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        if root.checked: Icon {
+            source: Icons.check-24;
+            width: 18px;
+            height: 18px;
+            y: (parent.height - self.height) / 2;
+            tint: Theme.palette.on-secondary-container;
+        }
+        Txt {
+            text: root.text;
+            style: Type.title-small-em;
+            color: root.checked ? Theme.palette.on-secondary-container : Theme.palette.on-surface-variant;
+        }
+    }
+    StateLayer {
+        border-radius: parent.border-radius;
+        pressed: ta.pressed;
+        hovered: ta.has-hover;
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+/// One entry of a connected button group (Widget.Material3Expressive.MaterialButtonGroup.Connected).
+export struct GroupOption {
+    label: string,
+}
+
+/// Connected single-selection button group (sort direction, path style, locations mode…).
+export component ConnectedButtonGroup inherits HorizontalLayout {
+    in property <[string]> options;
+    in-out property <int> selected: 0;
+    /// Allow deselecting (selectionRequired=false).
+    in property <bool> required: true;
+    callback selected-changed(int);
+    spacing: 2px;
+    for opt[i] in options: Rectangle {
+        horizontal-stretch: 1;
+        height: 40px;
+        property <bool> is-sel: i == root.selected;
+        property <length> outer: 20px;
+        property <length> inner: is-sel ? 20px : 8px;
+        background: is-sel ? Theme.palette.secondary-container : Theme.palette.surface-container;
+        border-top-left-radius: (i == 0) != Theme.rtl || is-sel ? (i == 0 ? outer : inner) : inner;
+        border-bottom-left-radius: self.border-top-left-radius;
+        border-top-right-radius: (i == root.options.length - 1) ? outer : inner;
+        border-bottom-right-radius: self.border-top-right-radius;
+        animate border-top-left-radius, border-top-right-radius { duration: Theme.anim-short; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            if is-sel: Icon {
+                source: Icons.check-24;
+                width: 20px;
+                height: 20px;
+                y: (parent.height - self.height) / 2;
+                tint: Theme.palette.on-secondary-container;
+            }
+            Txt {
+                text: opt;
+                style: Type.label-large-em;
+                color: is-sel ? Theme.palette.on-secondary-container : Theme.palette.on-surface-variant;
+            }
+        }
+        StateLayer {
+            border-top-left-radius: parent.border-top-left-radius;
+            border-bottom-left-radius: parent.border-bottom-left-radius;
+            border-top-right-radius: parent.border-top-right-radius;
+            border-bottom-right-radius: parent.border-bottom-right-radius;
+            pressed: ta.pressed;
+        }
+        ta := TouchArea {
+            clicked => {
+                if root.selected == i && !root.required {
+                    root.selected = -1;
+                } else {
+                    root.selected = i;
+                }
+                root.selected-changed(root.selected);
+            }
+        }
+    }
+}
+
+/// Material 3 slider (Widget.Auxio.Slider: 4px track, 4x24 thumb, gap around the thumb).
+export component Slider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in-out property <float> value;
+    in property <float> step: 0;
+    in property <bool> enabled: true;
+    callback moved(float);
+    callback released(float);
+    height: 48px;
+    property <length> track-x: 8px;
+    property <length> track-w: root.width - 16px;
+    property <float> frac: (value - minimum) / max(0.000001, maximum - minimum);
+    property <length> thumb-x: track-x + track-w * clamp(frac, 0, 1);
+    property <bool> dragging: ta.pressed;
+    opacity: enabled ? 1 : 0.38;
+    // active track
+    Rectangle {
+        x: Theme.rtl ? root.thumb-x-m + 6px : root.track-x;
+        width: max(0px, Theme.rtl ? root.track-x + root.track-w - self.x : root.thumb-x - 6px - root.track-x);
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.palette.primary;
+    }
+    property <length> thumb-x-m: Theme.rtl ? root.width - root.thumb-x : root.thumb-x;
+    // inactive track
+    Rectangle {
+        x: Theme.rtl ? root.track-x : root.thumb-x + 6px;
+        width: max(0px, Theme.rtl ? root.thumb-x-m - 6px - root.track-x : root.track-x + root.track-w - self.x);
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.palette.secondary-container;
+    }
+    Rectangle {
+        x: root.thumb-x-m - 2px;
+        width: root.dragging ? 2px : 4px;
+        height: 24px;
+        border-radius: 2px;
+        background: Theme.palette.primary;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        function set-from(px: length) {
+            let f = clamp(((Theme.rtl ? root.width - px : px) - root.track-x) / root.track-w, 0, 1);
+            let v = root.minimum + f * (root.maximum - root.minimum);
+            root.value = root.step > 0 ? round(v / root.step) * root.step : v;
+            root.moved(root.value);
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                self.set-from(self.mouse-x);
+            } else if e.kind == PointerEventKind.up {
+                root.released(root.value);
+            }
+        }
+        moved => { self.set-from(self.mouse-x); }
+    }
+}
+
+/// Outlined text field (TextInputLayout + TextInputEditText).
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> label;
+    in property <string> placeholder;
+    in property <bool> read-only: false;
+    in property <bool> has-error: false;
+    in property <string> error-text;
+    callback edited(string);
+    callback accepted(string);
+    forward-focus: input;
+    min-height: 56px + (has-error ? 20px : 0px);
+    out property <bool> has-focus: input.has-focus;
+    public function focus-input() { input.focus(); }
+    frame := Rectangle {
+        y: 0;
+        height: 56px;
+        border-radius: 4px;
+        border-width: input.has-focus ? 2px : 1px;
+        border-color: root.has-error ? Theme.palette.error : input.has-focus ? Theme.palette.primary : Theme.palette.outline;
+    }
+    if root.label != "": Rectangle {
+        x: Theme.rtl ? parent.width - 12px - self.width : 12px;
+        y: -8px;
+        width: lbl.preferred-width + 8px;
+        height: 16px;
+        background: Theme.palette.surface-container-high;
+        lbl := Txt {
+            text: root.label;
+            style: Type.body-small;
+            color: input.has-focus ? Theme.palette.primary : Theme.palette.on-surface-variant;
+            horizontal-alignment: center;
+        }
+    }
+    input := TextInput {
+        x: 16px;
+        y: 0;
+        width: parent.width - 32px;
+        height: 56px;
+        text <=> root.text;
+        read-only: root.read-only;
+        font-size: Type.body-large.size;
+        color: Theme.text-primary;
+        vertical-alignment: center;
+        horizontal-alignment: Theme.start-align;
+        selection-background-color: Theme.palette.primary.transparentize(0.6);
+        selection-foreground-color: Theme.text-primary;
+        single-line: true;
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(self.text); }
+    }
+    if root.text == "" && root.placeholder != "": Txt {
+        x: 16px;
+        y: 0;
+        width: parent.width - 32px;
+        height: 56px;
+        text: root.placeholder;
+        style: Type.body-large;
+        color: Theme.text-secondary;
+    }
+    if root.has-error: Txt {
+        x: 16px;
+        y: 60px;
+        width: parent.width - 32px;
+        text: root.error-text;
+        style: Type.body-small;
+        color: Theme.palette.error;
+    }
+}
+
+/// Indeterminate / determinate circular progress (CircularProgressIndicator).
+export component CircularProgress inherits Rectangle {
+    in property <float> progress: -1; // < 0 = indeterminate
+    width: 40px;
+    height: 40px;
+    property <float> spin;
+    Timer {
+        interval: 16ms;
+        running: root.progress < 0 && !Theme.reduce-motion && root.visible && Theme.shown;
+        triggered => { root.spin = mod(root.spin + 0.012, 1.0); }
+    }
+    property <float> sweep: root.progress < 0 ? 0.3 : clamp(root.progress, 0, 1);
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 40;
+        viewbox-height: 40;
+        stroke: Theme.palette.secondary-container;
+        stroke-width: 4px;
+        MoveTo { x: 20; y: 3; }
+        ArcTo { x: 20; y: 37; radius-x: 17; radius-y: 17; sweep: true; }
+        ArcTo { x: 20; y: 3; radius-x: 17; radius-y: 17; sweep: true; }
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 40;
+        viewbox-height: 40;
+        stroke: Theme.palette.primary;
+        stroke-width: 4px;
+        stroke-line-cap: round;
+        property <angle> a0: root.spin * 360deg - 90deg;
+        property <angle> a1: a0 + max(0.01, root.sweep) * 359deg;
+        MoveTo { x: 20 + 17 * cos(parent.a0); y: 20 + 17 * sin(parent.a0); }
+        ArcTo {
+            x: 20 + 17 * cos(parent.a1);
+            y: 20 + 17 * sin(parent.a1);
+            radius-x: 17;
+            radius-y: 17;
+            sweep: true;
+            large-arc: root.sweep > 0.5;
+        }
+    }
+}
+
+/// Linear progress indicator (Widget.Auxio.LinearProgressIndicator), with the M3 gap.
+export component LinearProgress inherits Rectangle {
+    in property <float> progress;
+    height: 4px;
+    property <length> act: self.width * clamp(progress, 0, 1);
+    Rectangle {
+        x: Theme.rtl ? root.width - root.act : 0px;
+        width: root.act;
+        border-radius: 2px;
+        background: Theme.palette.primary;
+    }
+    Rectangle {
+        x: Theme.rtl ? 0px : min(root.width, root.act + 4px);
+        width: max(0px, root.width - root.act - 4px);
+        border-radius: 2px;
+        background: Theme.palette.secondary-container;
+    }
+}

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-zh-rCN/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">正在播放</string>
+    <string name="lbl_start_playback">开始播放</string>
+    <string name="lng_widget">查看并控制音乐播放</string>
+    <string name="def_playback">未播放音乐</string>
+    <string name="desc_change_repeat">更改重复播放模式</string>
+    <string name="desc_no_cover">专辑封面</string>
+    <string name="desc_album_cover">%s 的专辑封面</string>
+    <string name="desc_play_pause">播放或暂停</string>
+    <string name="desc_shuffle">开启或关闭随机播放模式</string>
+    <string name="desc_skip_next">切换到下一首歌</string>
+    <string name="desc_skip_prev">切换到上一首歌</string>
+    <string name="lbl_indexer">音乐加载中</string>
+    <string name="lbl_indexing">正在加载音乐</string>
+    <string name="lng_indexing">正在加载您的音乐库……</string>
+    <string name="fmt_indexing">正在加载您的音乐库… (%1$d/%2$d)</string>
+    <string name="lbl_observing">正在监测曲库</string>
+    <string name="lng_observing">正在监测您的曲库以查找更改…</string>
+    <string name="lbl_queue">播放队列</string>
+    <string name="lbl_shuffle_shortcut_short">随机</string>
+    <string name="lbl_shuffle_shortcut_long">随机所有</string>
+    <string name="lng_tasker_start">使用之前使用的状态启动 Auxio。如果没有可用的已保存状态，将打乱所有歌曲的顺序。播放将立刻开始。 \n \n警告：请小心控制此服务，如果将其关闭然后试图再次使用可能造成应用崩溃。</string>
+    <string name="err_no_app">未找到可以处理此任务的应用</string>
+    <string name="lbl_copied">已复制</string>
+    <string name="err_share_failed">无法分享这个</string>
+    <string name="err_share_too_large">过大无法分享</string>
+    <string name="lbl_all_songs">全部歌曲</string>
+    <string name="lbl_songs">歌曲</string>
+    <string name="lbl_albums">专辑</string>
+    <string name="lbl_artists">艺术家</string>
+    <string name="lbl_genres">流派</string>
+    <string name="lbl_playlists">播放列表</string>
+    <string name="lbl_more">更多</string>
+    <string name="lbl_search">搜索</string>
+</resources>

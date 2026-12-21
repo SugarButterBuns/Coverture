@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-cy/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Yn chwarae rŵan</string>
+    <string name="lbl_start_playback">Dechrau chwarae</string>
+    <string name="lng_widget">Gweld a rheoli chwarae cerddoriaeth</string>
+    <string name="def_playback">Dim cerddoriaeth yn chwarae</string>
+    <string name="desc_change_repeat">Newid y modd ail-chwarae</string>
+    <string name="desc_no_cover">Clawr albwm</string>
+    <string name="desc_album_cover">Clawr albwm %s</string>
+    <string name="desc_play_pause">Chwarae neu seibio</string>
+    <string name="desc_shuffle">Troi\'r modd chwarae ar hap ymlaen neu i ffwrdd</string>
+    <string name="desc_skip_next">Neidio i\'r gân nesaf</string>
+    <string name="desc_skip_prev">Neidio i\'r gân ddiwethaf</string>
+    <string name="lbl_indexer">Llwytho cerddoriaeth</string>
+    <string name="lbl_indexing">Yn llwytho cerddoriaeth</string>
+    <string name="lng_indexing">Yn llwytho eich llyfrgell cerddoriaeth…</string>
+    <string name="fmt_indexing">Yn llwytho eich llyfrgell cerddoriaeth… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Yn monitro llyfrgell cerddoriaeth</string>
+    <string name="lng_observing">Yn monitro eich llyfrgell cerddoriaeth am newidiadau…</string>
+    <string name="lbl_queue">Ciw</string>
+    <string name="lbl_shuffle_shortcut_short">Chwarae ar hap</string>
+    <string name="lbl_shuffle_shortcut_long">Chwarae pob cân ar hap</string>
+    <string name="lng_tasker_start">Yn dechrau Auxio yn y cyflwr wedi\'i gadw\'n barod. Os nad yw cyflwr sydd wedi\'i gadw ar gael, bydd pob cân yn cael eu chwarae ar hap. Bydd chwarae yn dechrau\'n syth. \n \nRHYBUDD: Byddwch yn ofalus wrth reoli\'r gwasanaeth hwn. Os ydych yn ei gau ac yna\'n ceisio ei ddefnyddio, mae\'n debygol y byddwch yn chwalu\'r ap.</string>
+    <string name="err_no_app">Methwyd dod o hyd ap sydd yn gallu gwneud y tasg hon</string>
+    <string name="lbl_copied">Cadwyd</string>
+    <string name="lbl_all_songs">Holl ganeuon</string>
+    <string name="lbl_songs">Caneuon</string>
+    <string name="lbl_albums">Albymau</string>
+    <string name="lbl_artists">Artistiaid</string>
+    <string name="lbl_genres">Genres</string>
+    <string name="lbl_playlists">Rhestri chwarae</string>
+    <string name="lbl_more">Mwy</string>
+    <string name="lbl_search">Chwilio</string>
+</resources>

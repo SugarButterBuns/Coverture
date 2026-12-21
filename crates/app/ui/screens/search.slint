@@ -1,0 +1,138 @@
+// search/SearchFragment + fragment_search.xml: search field in the toolbar, filter chips,
+// grouped results (headers per type).
+
+import { Theme, Type, Dims } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Str } from "generated/strings.slint";
+import { Txt, Icon, IconButton, FilterChip, StateLayer } from "../components/basics.slint";
+import { SelectionToolbar } from "../components/chrome.slint";
+import { MusicList } from "../components/listview.slint";
+import { SearchState, SearchFilter, Nav, Selection } from "../contract.slint";
+
+export component SearchScreen inherits Rectangle {
+    in property <length> bottom-padding: 0px;
+    background: Theme.palette.surface;
+    property <bool> selecting: Selection.count > 0;
+    property <length> scroll-y;
+    public function focus-field() { field.focus(); }
+    // SearchFragment focuses the field and shows the keyboard when it is first shown (not when
+    // coming back to it from a pushed screen).
+    init => {
+        if Nav.direction > 0 { root.focus-field(); }
+    }
+    appbar := Rectangle {
+        y: 0;
+        height: Theme.inset-top + Dims.toolbar-height + 48px;
+        background: root.scroll-y < 0 ? Theme.palette.surface-container : Theme.palette.surface;
+        animate background { duration: Theme.anim-short; }
+        z: 2;
+        Rectangle {
+            visible: !root.selecting;
+            y: Theme.inset-top;
+            height: Dims.toolbar-height;
+            IconButton {
+                x: Theme.mx(4px, 48px, root.width);
+                y: (parent.height - self.height) / 2;
+                icon: Icons.back-24;
+                icon-color: Theme.palette.on-surface;
+                accessible-name: "";
+                clicked => { Nav.back(); }
+            }
+            field := TextInput {
+                x: Theme.mx(4px + 48px + 4px + 4px, self.width, root.width);
+                width: root.width - 64px - (SearchState.query != "" ? 52px : 16px);
+                height: parent.height;
+                text <=> SearchState.query;
+                font-size: Type.body-large.size;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+                horizontal-alignment: Theme.start-align;
+                single-line: true;
+                selection-background-color: Theme.palette.primary.transparentize(0.6);
+                edited => { SearchState.query-changed(self.text); }
+            }
+            if SearchState.query == "": Txt {
+                x: field.x;
+                width: field.width;
+                height: parent.height;
+                text: Str.lng_search_library;
+                style: Type.body-large;
+                color: Theme.text-secondary;
+            }
+            if SearchState.query != "": IconButton {
+                x: Theme.mx(root.width - 4px - 48px, 48px, root.width);
+                y: (parent.height - self.height) / 2;
+                icon: Icons.close-24;
+                clicked => {
+                    SearchState.query = "";
+                    SearchState.query-changed("");
+                    field.focus();
+                }
+            }
+        }
+        if root.selecting: SelectionToolbar {
+            y: Theme.inset-top;
+            count: Selection.count;
+            nav-clicked => { Selection.clear(); }
+            action(id) => {
+                if id == "play_next" { Selection.play-next(); } else { Selection.add-to-playlist(); }
+            }
+            overflow => { Selection.action("menu"); }
+        }
+        // Filter chips (single selection; tapping the selected chip goes back to "all").
+        Flickable {
+            y: Theme.inset-top + Dims.toolbar-height;
+            height: 48px;
+            content-width: max(self.width, chips.preferred-width);
+            chips := HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 8px;
+                padding-bottom: 8px;
+                spacing: 8px;
+                alignment: center;
+                FilterChip {
+                    text: Str.lbl_songs;
+                    checked: SearchState.filter == SearchFilter.songs;
+                    clicked => { root.toggle(SearchFilter.songs); }
+                }
+                FilterChip {
+                    text: Str.lbl_albums;
+                    checked: SearchState.filter == SearchFilter.albums;
+                    clicked => { root.toggle(SearchFilter.albums); }
+                }
+                FilterChip {
+                    text: Str.lbl_artists;
+                    checked: SearchState.filter == SearchFilter.artists;
+                    clicked => { root.toggle(SearchFilter.artists); }
+                }
+                FilterChip {
+                    text: Str.lbl_genres;
+                    checked: SearchState.filter == SearchFilter.genres;
+                    clicked => { root.toggle(SearchFilter.genres); }
+                }
+                FilterChip {
+                    text: Str.lbl_playlists;
+                    checked: SearchState.filter == SearchFilter.playlists;
+                    clicked => { root.toggle(SearchFilter.playlists); }
+                }
+            }
+        }
+    }
+    function toggle(f: SearchFilter) {
+        SearchState.filter = SearchState.filter == f ? SearchFilter.all : f;
+        SearchState.filter-changed(SearchState.filter);
+    }
+    MusicList {
+        y: appbar.height;
+        height: root.height - appbar.height;
+        rows: SearchState.rows;
+        fast-scroll: false;
+        // The results scroll above the keyboard (the original pads the list with the IME inset).
+        bottom-padding: max(root.bottom-padding, Theme.ime-bottom);
+        scroll-y <=> root.scroll-y;
+        clicked(id) => { SearchState.item-clicked(id); }
+        long-pressed(id) => { SearchState.item-long-pressed(id); }
+        menu(id) => { SearchState.item-menu(id); }
+    }
+}

@@ -1,0 +1,507 @@
+// settings/: RootPreferenceFragment and the four category screens built from
+// res/xml/preferences_*.xml, plus the about screen (fragment_about.xml).
+
+import { Theme, Type, Dims } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Str } from "generated/strings.slint";
+import { StrKey } from "lookup.slint";
+import { Txt, Para, Icon, Switch, StateLayer, Card, Divider } from "../components/basics.slint";
+import { Toolbar } from "../components/chrome.slint";
+import { SettingsState, AboutState, Nav, Screen, DialogKind } from "../contract.slint";
+
+/// Integer list preferences: keys, entry string keys (string-array entries_*).
+export global PrefLists {
+    out property <[string]> theme: ["set_theme_auto", "set_theme_day", "set_theme_night"];
+    out property <[image]> theme-icons: [Icons.auto-24, Icons.light-24, Icons.dark-24];
+    out property <[string]> bar-action: ["set_action_mode_next", "set_action_mode_repeat", "lbl_shuffle"];
+    out property <[string]> play-in-list: ["set_play_song_from_all", "set_play_song_from_album", "set_play_song_from_artist", "set_play_song_from_genre", "set_play_song_by_itself"];
+    out property <[string]> play-in-parent: ["set_play_song_none", "set_play_song_from_all", "set_play_song_from_album", "set_play_song_from_artist", "set_play_song_from_genre", "set_play_song_by_itself"];
+    out property <[string]> cover-mode: ["set_cover_mode_off", "set_cover_mode_save_space", "set_cover_mode_balanced", "set_cover_mode_high_quality", "set_cover_mode_as_is"];
+    out property <[string]> replay-gain: ["set_replay_gain_mode_off", "set_replay_gain_mode_track", "set_replay_gain_mode_album", "set_replay_gain_mode_dynamic"];
+    /// The list preference currently edited in the int-list dialog.
+    in-out property <string> key;
+    in-out property <string> title-key;
+    in-out property <[string]> entries;
+    in-out property <[image]> icons;
+    in-out property <int> selected;
+}
+
+component PrefRow inherits Rectangle {
+    in property <string> title;
+    in property <string> summary;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    /// Reserve the icon space (Material preference rows align titles when any row has an icon).
+    in property <bool> icon-space: false;
+    in property <bool> has-switch: false;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback clicked();
+    callback toggled(bool);
+    height: max(72px, texts.preferred-height + 32px);
+    property <length> text-x: has-icon || icon-space ? 16px + 24px + 32px : 16px;
+    opacity: enabled ? 1 : 0.38;
+    StateLayer { pressed: ta.pressed; hovered: ta.has-hover; }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            if root.has-switch {
+                root.checked = !root.checked;
+                root.toggled(root.checked);
+            } else {
+                root.clicked();
+            }
+        }
+    }
+    if root.has-icon: Icon {
+        x: Theme.mx(16px + 8px, 24px, root.width);
+        source: root.icon;
+        tint: Theme.palette.on-surface-variant;
+    }
+    texts := VerticalLayout {
+        x: Theme.mx(root.text-x, self.width, root.width);
+        width: root.width - root.text-x - 16px - (root.has-switch ? 52px + 16px : 0px);
+        alignment: center;
+        spacing: 2px;
+        Para {
+            text: root.title;
+            style: Type.body-large;
+            color: Theme.palette.on-surface;
+        }
+        if root.summary != "": Para {
+            text: root.summary;
+            style: Type.body-medium;
+            color: Theme.text-secondary;
+        }
+    }
+    if root.has-switch: Switch {
+        x: Theme.mx(root.width - 16px - 52px, 52px, root.width);
+        enabled: root.enabled;
+        checked <=> root.checked;
+        toggled(v) => { root.toggled(v); }
+    }
+}
+
+component PrefCategory inherits Rectangle {
+    in property <string> title;
+    in property <bool> icon-space: false;
+    height: 48px;
+    Txt {
+        x: Theme.mx(icon-space ? 72px : 16px, self.width, root.width);
+        y: 16px;
+        height: 32px;
+        width: root.width - 32px;
+        text: root.title;
+        style: Type.label-large-em;
+        color: Theme.palette.primary;
+    }
+}
+
+export component SettingsScreen inherits Rectangle {
+    in property <Screen> page: Screen.settings;
+    in property <length> bottom-padding: 0px;
+    background: Theme.palette.surface;
+    function open-list(key: string, title-key: string, entries: [string], selected: int) {
+        PrefLists.key = key;
+        PrefLists.title-key = title-key;
+        PrefLists.entries = entries;
+        PrefLists.icons = key == "KEY_THEME2" ? PrefLists.theme-icons : [];
+        PrefLists.selected = selected;
+        Nav.dialog = DialogKind.int-list;
+    }
+    Rectangle {
+        y: 0;
+        height: Theme.inset-top + Dims.toolbar-height;
+        background: flick.content-y < 0 ? Theme.palette.surface-container : Theme.palette.surface;
+        animate background { duration: Theme.anim-short; }
+        z: 2;
+        Toolbar {
+            y: Theme.inset-top;
+            has-nav: true;
+            nav-icon: Icons.back-24;
+            title: root.page == Screen.settings-ui ? Str.set_ui
+                : root.page == Screen.settings-personalize ? Str.set_personalize
+                : root.page == Screen.settings-music ? Str.set_content
+                : root.page == Screen.settings-audio ? Str.set_audio : Str.set_root_title;
+            nav-clicked => { Nav.back(); }
+        }
+    }
+    flick := Flickable {
+        content-width: self.width;
+        y: Theme.inset-top + Dims.toolbar-height;
+        height: root.height - self.y;
+        content-height: lay.preferred-height;
+        lay := VerticalLayout {
+            padding-bottom: root.bottom-padding;
+            // preferences_root.xml
+            if root.page == Screen.settings: VerticalLayout {
+                PrefRow {
+                    has-icon: true;
+                    icon: Icons.accent-24;
+                    title: Str.set_ui;
+                    summary: Str.set_ui_desc;
+                    clicked => { Nav.navigate(Screen.settings-ui); }
+                }
+                PrefRow {
+                    has-icon: true;
+                    icon: Icons.config-24;
+                    title: Str.set_personalize;
+                    summary: Str.set_personalize_desc;
+                    clicked => { Nav.navigate(Screen.settings-personalize); }
+                }
+                PrefRow {
+                    has-icon: true;
+                    icon: Icons.song-24;
+                    title: Str.set_content;
+                    summary: Str.set_content_desc;
+                    clicked => { Nav.navigate(Screen.settings-music); }
+                }
+                PrefRow {
+                    has-icon: true;
+                    icon: Icons.play-24;
+                    title: Str.set_audio;
+                    summary: Str.set_audio_desc;
+                    clicked => { Nav.navigate(Screen.settings-audio); }
+                }
+                PrefCategory { title: Str.set_library; icon-space: true; }
+                PrefRow {
+                    icon-space: true;
+                    title: Str.set_locations;
+                    summary: Str.set_locations_desc;
+                    clicked => {
+                        SettingsState.preference-clicked("auxio_music_dirs");
+                        Nav.dialog = DialogKind.locations;
+                    }
+                }
+                PrefRow {
+                    icon-space: true;
+                    title: Str.set_reindex;
+                    summary: Str.set_reindex_desc;
+                    clicked => { SettingsState.preference-clicked("auxio_reindex"); }
+                }
+                PrefRow {
+                    icon-space: true;
+                    title: Str.set_rescan;
+                    summary: Str.set_rescan_desc;
+                    clicked => { SettingsState.preference-clicked("auxio_rescan"); }
+                }
+            }
+            // preferences_ui.xml
+            if root.page == Screen.settings-ui: VerticalLayout {
+                PrefRow {
+                    has-icon: true;
+                    icon: SettingsState.theme == 1 ? Icons.light-24 : SettingsState.theme == 2 ? Icons.dark-24 : Icons.auto-24;
+                    title: Str.set_theme;
+                    summary: StrKey.get(PrefLists.theme[SettingsState.theme]);
+                    clicked => { root.open-list("KEY_THEME2", "set_theme", PrefLists.theme, SettingsState.theme); }
+                }
+                PrefRow {
+                    has-icon: true;
+                    icon: Icons.accent-dynamic-24;
+                    title: Str.set_accent;
+                    summary: SettingsState.accents.length > SettingsState.accent ? StrKey.get(SettingsState.accents[SettingsState.accent].name-key) : "";
+                    clicked => {
+                        SettingsState.preference-clicked("auxio_accent2");
+                        Nav.dialog = DialogKind.accent;
+                    }
+                }
+                PrefRow {
+                    icon-space: true;
+                    has-switch: true;
+                    title: Str.set_black_mode;
+                    summary: Str.set_black_mode_desc;
+                    checked <=> SettingsState.black-theme;
+                    toggled(v) => { SettingsState.bool-changed("KEY_BLACK_THEME", v); }
+                }
+                PrefRow {
+                    icon-space: true;
+                    has-switch: true;
+                    title: Str.set_round_mode;
+                    summary: Str.set_round_mode_desc;
+                    checked <=> SettingsState.round-mode;
+                    toggled(v) => { SettingsState.bool-changed("auxio_round_covers", v); }
+                }
+            }
+            // preferences_personalize.xml
+            if root.page == Screen.settings-personalize: VerticalLayout {
+                PrefCategory { title: Str.set_display; }
+                PrefRow {
+                    title: Str.set_lib_tabs;
+                    summary: Str.set_lib_tabs_desc;
+                    clicked => {
+                        SettingsState.preference-clicked("auxio_home_tabs");
+                        Nav.dialog = DialogKind.tabs;
+                    }
+                }
+                PrefRow {
+                    title: Str.set_bar_action;
+                    summary: StrKey.get(PrefLists.bar-action[SettingsState.bar-action]);
+                    clicked => { root.open-list("auxio_bar_action", "set_bar_action", PrefLists.bar-action, SettingsState.bar-action); }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_lockscreen_player;
+                    summary: Str.set_lockscreen_player_desc;
+                    checked <=> SettingsState.lockscreen-player;
+                    toggled(v) => { SettingsState.bool-changed("coverture_lockscreen_player", v); }
+                }
+                PrefCategory { title: Str.set_behavior; }
+                PrefRow {
+                    title: Str.set_play_in_list_with;
+                    summary: StrKey.get(PrefLists.play-in-list[SettingsState.play-in-list-with]);
+                    clicked => { root.open-list("auxio_play_in_list_with", "set_play_in_list_with", PrefLists.play-in-list, SettingsState.play-in-list-with); }
+                }
+                PrefRow {
+                    title: Str.set_play_in_parent_with;
+                    summary: StrKey.get(PrefLists.play-in-parent[SettingsState.play-in-parent-with]);
+                    clicked => { root.open-list("auxio_play_in_parent_with", "set_play_in_parent_with", PrefLists.play-in-parent, SettingsState.play-in-parent-with); }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_keep_shuffle;
+                    summary: Str.set_keep_shuffle_desc;
+                    checked <=> SettingsState.keep-shuffle;
+                    toggled(v) => { SettingsState.bool-changed("KEY_KEEP_SHUFFLE", v); }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_task_exit;
+                    summary: Str.set_task_exit_desc;
+                    checked <=> SettingsState.task-exit;
+                    toggled(v) => { SettingsState.bool-changed("auxio_task_exit", v); }
+                }
+            }
+            // preferences_music.xml
+            if root.page == Screen.settings-music: VerticalLayout {
+                PrefCategory { title: Str.set_music; }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_observing;
+                    summary: Str.set_observing_desc;
+                    checked <=> SettingsState.observing;
+                    toggled(v) => { SettingsState.bool-changed("auxio_observing", v); }
+                }
+                PrefRow {
+                    title: Str.set_separators;
+                    summary: Str.set_separators_desc;
+                    clicked => {
+                        SettingsState.preference-clicked("auxio_separators");
+                        Nav.dialog = DialogKind.separators;
+                    }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_intelligent_sorting;
+                    summary: Str.set_intelligent_sorting_desc;
+                    checked <=> SettingsState.auto-sort-names;
+                    toggled(v) => { SettingsState.bool-changed("auxio_auto_sort_names", v); }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_hide_collaborators;
+                    summary: Str.set_hide_collaborators_desc;
+                    checked <=> SettingsState.hide-collaborators;
+                    toggled(v) => { SettingsState.bool-changed("auxio_hide_collaborators", v); }
+                }
+                PrefCategory { title: Str.set_images; }
+                PrefRow {
+                    title: Str.set_cover_mode;
+                    summary: StrKey.get(PrefLists.cover-mode[SettingsState.cover-mode]);
+                    clicked => { root.open-list("auxio_cover_mode2", "set_cover_mode", PrefLists.cover-mode, SettingsState.cover-mode); }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_square_covers;
+                    summary: Str.set_square_covers_desc;
+                    checked <=> SettingsState.square-covers;
+                    toggled(v) => { SettingsState.bool-changed("auxio_square_covers", v); }
+                }
+            }
+            // preferences_audio.xml
+            if root.page == Screen.settings-audio: VerticalLayout {
+                PrefCategory { title: Str.set_playback; }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_headset_autoplay;
+                    summary: Str.set_headset_autoplay_desc;
+                    checked <=> SettingsState.headset-autoplay;
+                    toggled(v) => { SettingsState.bool-changed("auxio_headset_autoplay", v); }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_rewind_prev;
+                    summary: Str.set_rewind_prev_desc;
+                    checked <=> SettingsState.rewind-prev;
+                    toggled(v) => { SettingsState.bool-changed("KEY_PREV_REWIND", v); }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_repeat_pause;
+                    summary: Str.set_repeat_pause_desc;
+                    checked <=> SettingsState.repeat-pause;
+                    toggled(v) => { SettingsState.bool-changed("KEY_LOOP_PAUSE", v); }
+                }
+                PrefRow {
+                    has-switch: true;
+                    title: Str.set_remember_pause;
+                    summary: Str.set_remember_pause_desc;
+                    checked <=> SettingsState.remember-pause;
+                    toggled(v) => { SettingsState.bool-changed("auxio_remember_pause", v); }
+                }
+                PrefCategory { title: Str.set_replay_gain; }
+                PrefRow {
+                    title: Str.set_replay_gain_mode;
+                    summary: StrKey.get(PrefLists.replay-gain[SettingsState.replay-gain]);
+                    clicked => { root.open-list("auxio_replay_gain", "set_replay_gain_mode", PrefLists.replay-gain, SettingsState.replay-gain); }
+                }
+                PrefRow {
+                    title: Str.set_pre_amp;
+                    summary: Str.set_pre_amp_desc;
+                    clicked => {
+                        SettingsState.preference-clicked("auxio_pre_amp");
+                        Nav.dialog = DialogKind.pre-amp;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component AboutItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> clickable: true;
+    callback clicked();
+    height: max(48px, t.preferred-height + 24px);
+    if root.clickable: StateLayer { pressed: ta.pressed; hovered: ta.has-hover; }
+    ta := TouchArea {
+        enabled: root.clickable;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        x: Theme.mx(16px, 24px, root.width);
+        source: root.icon;
+        tint: Theme.palette.on-surface-variant;
+    }
+    t := Para {
+        x: Theme.mx(16px + 24px + 16px, self.width, root.width);
+        width: root.width - 72px;
+        text: root.text;
+        style: Type.body-large;
+        vertical-alignment: center;
+    }
+}
+
+export component AboutScreen inherits Rectangle {
+    in property <length> bottom-padding: 0px;
+    background: Theme.palette.surface;
+    Rectangle {
+        y: 0;
+        height: Theme.inset-top + Dims.toolbar-height;
+        background: flick.content-y < 0 ? Theme.palette.surface-container : Theme.palette.surface;
+        z: 2;
+        Toolbar {
+            y: Theme.inset-top;
+            has-nav: true;
+            nav-icon: Icons.back-24;
+            title: Str.lbl_about;
+            nav-clicked => { Nav.back(); }
+        }
+    }
+    flick := Flickable {
+        content-width: self.width;
+        y: Theme.inset-top + Dims.toolbar-height;
+        height: root.height - self.y;
+        content-height: lay.preferred-height;
+        lay := VerticalLayout {
+            padding: 16px;
+            padding-bottom: 16px + root.bottom-padding;
+            spacing: 16px;
+            Card {
+                VerticalLayout {
+                    padding-bottom: 4px;
+                    HorizontalLayout {
+                        padding-top: 16px;
+                        alignment: center;
+                        spacing: 16px;
+                        Rectangle {
+                            width: 48px;
+                            height: 48px;
+                            border-radius: 24px;
+                            background: #DCEBFF;
+                            clip: true;
+                            Image {
+                                source: Icons.launcher-foreground;
+                                width: 72px;
+                                height: 72px;
+                            }
+                        }
+                        Txt {
+                            text: Str.info_app_name;
+                            style: Type.title-large-em;
+                        }
+                    }
+                    Para {
+                        horizontal-alignment: center;
+                        style: Type.body-large;
+                        text: Str.info_app_desc;
+                    }
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-top: 12px;
+                        padding-bottom: 16px;
+                        spacing: 16px;
+                        Icon {
+                            source: Icons.about-24;
+                            y: 8px;
+                            tint: Theme.palette.on-surface-variant;
+                        }
+                        VerticalLayout {
+                            Txt { text: Str.lbl_version; style: Type.body-large; }
+                            Txt { text: AboutState.version; style: Type.body-small; color: Theme.text-secondary; }
+                        }
+                    }
+                    AboutItem { icon: Icons.code-24; text: Str.lbl_code; clicked => { AboutState.open-link("code"); } }
+                    AboutItem { icon: Icons.help-24; text: Str.lbl_wiki; clicked => { AboutState.open-link("wiki"); } }
+                    AboutItem { icon: Icons.license-24; text: Str.lbl_licenses; clicked => { AboutState.open-link("licenses"); } }
+                }
+            }
+            Card {
+                VerticalLayout {
+                    padding-bottom: 4px;
+                    Rectangle {
+                        height: 48px;
+                        Txt { x: 16px; width: parent.width - 32px; text: Str.lbl_author; style: Type.label-large-em; color: Theme.palette.secondary; }
+                    }
+                    AboutItem { icon: Icons.person-24; text: Str.lbl_coverture_author_name; clicked => { AboutState.open-link("profile"); } }
+                    AboutItem { icon: Icons.donate-24; text: Str.lbl_donate_auxio; clicked => { AboutState.open-link("donate"); } }
+                }
+            }
+            Card {
+                VerticalLayout {
+                    padding-bottom: 4px;
+                    Rectangle {
+                        height: 48px;
+                        Txt { x: 16px; width: parent.width - 32px; text: Str.lbl_feedback; style: Type.label-large-em; color: Theme.palette.secondary; }
+                    }
+                    AboutItem { icon: Icons.feature-request-24; text: Str.lbl_github; clicked => { AboutState.open-link("github"); } }
+                }
+            }
+            Card {
+                VerticalLayout {
+                    padding-bottom: 4px;
+                    Rectangle {
+                        height: 48px;
+                        Txt { x: 16px; width: parent.width - 32px; text: Str.lbl_library_counts; style: Type.label-large-em; color: Theme.palette.secondary; }
+                    }
+                    AboutItem { clickable: false; icon: Icons.song-24; text: Str.fmt_lib_song_count(AboutState.songs); }
+                    AboutItem { clickable: false; icon: Icons.album-24; text: Str.fmt_lib_album_count(AboutState.albums); }
+                    AboutItem { clickable: false; icon: Icons.artist-24; text: Str.fmt_lib_artist_count(AboutState.artists); }
+                    AboutItem { clickable: false; icon: Icons.genre-24; text: Str.fmt_lib_genre_count(AboutState.genres); }
+                    AboutItem { clickable: false; icon: Icons.time-24; text: Str.fmt_lib_total_duration(AboutState.total-duration); }
+                    AboutItem { clickable: false; icon: Icons.file-24; text: Str.fmt_lib_total_size(AboutState.total-size); }
+                }
+            }
+        }
+    }
+}

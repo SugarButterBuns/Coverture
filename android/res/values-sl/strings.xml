@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    launcher shortcut, Android Auto), copied verbatim from the original app's values-sl/strings.xml.
+    Also read by the default system localizer (crates/android/src/system/res.rs).
+    -->
+    <string name="lbl_playback">Se predvaja</string>
+    <string name="lng_widget">Pregled in nadzor predvajanja glasbe</string>
+    <string name="def_playback">Glasba ni v predavanju</string>
+    <string name="desc_change_repeat">Spremenite način ponavljanja</string>
+    <string name="desc_no_cover">Naslovnica albuma</string>
+    <string name="desc_album_cover">Naslovnica albuma za %s</string>
+    <string name="desc_play_pause">Predvajaj ali začasno ustavi</string>
+    <string name="desc_shuffle">Vklopite ali izklopite naključno predvajanje</string>
+    <string name="desc_skip_next">Preskoči na naslednjo pesem</string>
+    <string name="desc_skip_prev">Preskoči na zadnjo pesem</string>
+    <string name="lbl_indexer">Nalaganje glasbe</string>
+    <string name="lbl_indexing">Nalaganje glasbe</string>
+    <string name="lng_indexing">Nalaganje vaše glasbene knjižnice…</string>
+    <string name="fmt_indexing">Nalaganje vaše glasbene knjižnice… (%1$d/%2$d)</string>
+    <string name="lbl_observing">Spremljanje glasbene knjižnice</string>
+    <string name="lng_observing">Spremljanje vaše glasbene knjižnice za spremembe…</string>
+    <string name="lbl_queue">Čakalna vrsta</string>
+    <string name="lbl_shuffle_shortcut_short">Premešaj</string>
+    <string name="lbl_shuffle_shortcut_long">Premešaj vse</string>
+    <string name="err_no_app">Najdena ni bila nobena aplikacija, ki bi lahko opravila to nalogo</string>
+    <string name="lbl_copied">Kopirano</string>
+    <string name="lbl_all_songs">Vse pesmi</string>
+    <string name="lbl_songs">Pesmi</string>
+    <string name="lbl_albums">Albumi</string>
+    <string name="lbl_artists">Izvajalci</string>
+    <string name="lbl_genres">Žanri</string>
+    <string name="lbl_playlists">Seznami predvajanja</string>
+    <string name="lbl_search">Išči</string>
+</resources>

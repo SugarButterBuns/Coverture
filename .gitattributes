@@ -1,0 +1,8 @@
+# Keep files byte-for-byte as written (LF) on every platform: the build reads several of them.
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.ogg binary
+*.opus binary
+*.flac binary
+*.mp3 binary
