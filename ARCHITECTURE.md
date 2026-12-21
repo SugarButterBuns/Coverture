@@ -145,5 +145,9 @@ constructor so Rust can route callbacks to the right object.
   --crate-type cdylib` (the `rlib` type would make every `pub` item an export
   LTO must keep), links with packed relocations, and deflates the .so in the
   APK (`extractNativeLibs="true"`). Translations are stored deflated.
+- Machine paths: apkbuild passes `--remap-path-prefix` (workspace → `coverture`, Cargo home →
+  `cargo`) through `CARGO_ENCODED_RUSTFLAGS`, so panic locations in the .so don't carry the
+  builder's user name and folders. Don't switch to the space-separated `RUSTFLAGS` forms: the
+  workspace path may contain spaces.
 - SDK: `%LOCALAPPDATA%/Android/Sdk` (platform android-36 for its `android.jar`; no build-tools,
   NDK 28.2.13676358). Rust targets for all four ABIs are installed.

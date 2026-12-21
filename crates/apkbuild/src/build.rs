@@ -72,6 +72,25 @@ pub fn strip_verbatim(p: PathBuf) -> PathBuf {
     }
 }
 
+/// `--remap-path-prefix` flags that replace the build machine's folders with neutral names in
+/// everything the compiler embeds (mainly panic locations: `file!()` paths of every crate), so the
+/// library doesn't carry the builder's user name and folder layout.
+///
+/// rustc applies the last mapping that matches, so the most specific folders come last.
+fn remap_flags(workspace: &Path) -> Vec<String> {
+    let mut maps: Vec<(PathBuf, &str)> = vec![(workspace.to_path_buf(), "coverture")];
+    let cargo_home = std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| std::env::home_dir().map(|h| h.join(".cargo")));
+    if let Some(home) = cargo_home {
+        maps.push((home, "cargo"));
+    }
+    if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
+        maps.push((PathBuf::from(target), "target"));
+    }
+    maps.into_iter()
+        .map(|(from, to)| format!("--remap-path-prefix={}={to}", from.display()))
+        .collect()
+}
+
 /// Builds the cdylib for `abi`; returns the path of the `.so`.
 pub fn build_native(sdk: &Sdk, abi: Abi, opts: &Options, workspace: &Path) -> Result<PathBuf> {
     let triple_env = abi.rust_triple.to_uppercase().replace('-', "_");
@@ -82,17 +101,18 @@ pub fn build_native(sdk: &Sdk, abi: Abi, opts: &Options, workspace: &Path) -> Re
     };
     let linker = sdk.llvm_bin()?.join(wrapper);
     ensure!(linker.is_file(), "NDK linker wrapper {} not found", linker.display());
-    let rustflags_var = format!("CARGO_TARGET_{triple_env}_RUSTFLAGS");
+    // Flags the caller set themselves come first, so ours (later) win where they conflict.
+    let mut rustflags: Vec<String> = Vec::new();
+    if let Ok(extra) = std::env::var("CARGO_ENCODED_RUSTFLAGS") {
+        rustflags.extend(extra.split('\x1f').filter(|f| !f.is_empty()).map(String::from));
+    } else if let Ok(extra) = std::env::var("RUSTFLAGS").or_else(|_| std::env::var(format!("CARGO_TARGET_{triple_env}_RUSTFLAGS"))) {
+        rustflags.extend(extra.split_whitespace().map(String::from));
+    }
+    rustflags.push(format!("-Clink-arg=-Wl,-z,max-page-size={SO_ALIGNMENT}"));
     // Packed (APS2) relocations, which bionic loads since API 23 (minSdk is 24): the library's
     // 56k relative relocations take 130 KB instead of 1.4 MB as plain 24-byte RELA entries.
-    let mut rustflags =
-        format!("-C link-arg=-Wl,-z,max-page-size={SO_ALIGNMENT} -C link-arg=-Wl,--pack-dyn-relocs=android");
-    if let Ok(extra) = std::env::var(&rustflags_var) {
-        rustflags = format!("{extra} {rustflags}");
-    }
-    if std::env::var_os("RUSTFLAGS").is_some() || std::env::var_os("CARGO_ENCODED_RUSTFLAGS").is_some() {
-        eprintln!("apkbuild: warning: RUSTFLAGS is set and overrides the 16 KiB page-size link flag");
-    }
+    rustflags.push("-Clink-arg=-Wl,--pack-dyn-relocs=android".into());
+    rustflags.extend(remap_flags(workspace));
 
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut cmd = Command::new(cargo);
@@ -104,7 +124,11 @@ pub fn build_native(sdk: &Sdk, abi: Abi, opts: &Options, workspace: &Path) -> Re
         .args(["rustc", "--target", abi.rust_triple, "-p", &opts.crate_name, "--lib", "--crate-type", "cdylib"])
         .arg("--message-format=json-render-diagnostics")
         .env(format!("CARGO_TARGET_{triple_env}_LINKER"), &linker)
-        .env(&rustflags_var, &rustflags)
+        // The encoded form (flags separated by 0x1f) keeps paths with spaces in one piece; it
+        // takes precedence over every other rustflags source. With `--target` it applies only to
+        // the Android crates, not to build scripts and proc macros.
+        .env("CARGO_ENCODED_RUSTFLAGS", rustflags.join("\x1f"))
+        .env_remove("RUSTFLAGS")
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
     if opts.release {
