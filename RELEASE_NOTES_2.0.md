@@ -44,7 +44,8 @@ whose compiler refuses to build code that misuses memory or shares data unsafely
   connection that lets TalkBack read them hasn't been built. Android's media notification and
   lock screen controls, and the home-screen widget, still work with TalkBack, but the app's own
   screens and the lockscreen player don't. If you rely on a screen reader, **stay on 1.0** for
-  now.
+  now, and please [open a feature request](https://github.com/SugarButterBuns/Coverture/issues)
+  so we know it's needed.
 - **Bigger downloads.** Compiled code is larger than Java code and needs a separate copy for each
   type of processor: the arm64-v8a APK is 8.3 MB instead of 6.4 MB, and the universal APK, which
   carries all four copies, is 33 MB instead of 11 MB.
