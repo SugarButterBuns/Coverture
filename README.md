@@ -16,7 +16,7 @@
 
 Coverture is a fork of [**Auxio**](https://github.com/OxygenCobalt/Auxio), the simple, fast, private local music player by [Alexander Capehart (OxygenCobalt)](https://github.com/OxygenCobalt). It keeps Auxio's player and adds one thing Android doesn't do on its own: **a full-artwork lockscreen player**, so your album art is shown whole instead of cropped and dimmed behind the standard media controls.
 
-Since **version 2.0**, Coverture is written entirely in [Rust](https://www.rust-lang.org). It keeps 1.0's features and installs as an update over it. See [the 2.0 release notes](RELEASE_NOTES_2.0.md) for why, and for the upsides and downsides. The Kotlin code of Coverture 1.0 is on the [`stable-v4.1.5`](https://github.com/SugarButterBuns/Coverture/tree/stable-v4.1.5) branch.
+Since **version 2.0**, Coverture is written entirely in [Rust](https://www.rust-lang.org). It keeps 1.0's features and installs as an update over it. See [the 2.0 release notes](RELEASE_NOTES_2.0.md) for why, and for the upsides and downsides, and [the 2.1 release notes](RELEASE_NOTES_2.1.md) for what's new. The Kotlin code of Coverture 1.0 is on the [`stable-v4.1.5`](https://github.com/SugarButterBuns/Coverture/tree/stable-v4.1.5) branch.
 
 Coverture installs alongside Auxio (it has its own app ID), so you can keep both.
 
@@ -39,7 +39,7 @@ Coverture installs alongside Auxio (it has its own app ID), so you can keep both
 | Unlocking | Normal lock screen | Swipe up (or the home gesture) goes straight to your PIN, pattern or fingerprint; the player closes once you're in |
 | Written in | Kotlin, Java and C++ | Rust (since 2.0) |
 | Languages | All of Auxio's translations | Same; extra library-only languages are left out to save space |
-| Screen readers (TalkBack) | ✔ | Not yet in 2.0 ([details](RELEASE_NOTES_2.0.md#the-downsides)) |
+| Screen readers (TalkBack) | ✔ | Not yet since 2.0 ([details](RELEASE_NOTES_2.0.md#the-downsides)) |
 | Library, playback, ReplayGain, playlists, widgets, Android Auto, privacy | ✔ | ✔ Same as Auxio 4.1.5 |
 
 ### The lockscreen player
@@ -65,7 +65,7 @@ Get the latest APKs from the [Releases page](https://github.com/SugarButterBuns/
 | `Coverture_<version>_x86_64.apk` / `_x86.apk` | Emulators and some tablets |
 | `Coverture_<version>_universal.apk` | Any device, but much larger |
 
-Requires Android 7.0 or later. Updating from 1.0: install the new APK over it; don't uninstall 1.0 first, or you lose your settings, playlists and queue.
+Requires Android 7.0 or later. Updating: install the new APK over the version you have; don't uninstall it first, or you lose your settings, playlists and queue.
 
 ## Features (from Auxio)
 
@@ -86,7 +86,7 @@ Requires Android 7.0 or later. Updating from 1.0: install the new APK over it; d
 - Notifications (`POST_NOTIFICATIONS`) for playback and music loading, and to open the lockscreen player
 - Full-screen notifications (`USE_FULL_SCREEN_INTENT`) to show the lockscreen player over the lock screen (only used when the lockscreen player is turned on)
 
-## How 2.0 is built
+## How it's built
 
 - The app is written entirely in Rust, screens included: they are drawn by its own small interface layer (`crates/ui`). Android's resources (manifest, widget layouts, icons) are plain resource files.
 - The few Java classes Android needs to start an app are generated from Rust at build time (`crates/dexgen`, `crates/stubs`); there is no hand-written Java, Kotlin or C/C++.

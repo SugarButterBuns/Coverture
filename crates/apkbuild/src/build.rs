@@ -10,8 +10,10 @@ use crate::sign;
 use crate::zip::{self, Store};
 
 pub const APPLICATION_ID: &str = "io.github.sugarbutterbuns.coverture";
-pub const VERSION_NAME: &str = "2.0.0";
-pub const VERSION_CODE: u32 = 200;
+/// The workspace's version.
+pub const VERSION_NAME: &str = env!("CARGO_PKG_VERSION");
+/// Has to grow with every release, or Android refuses the update.
+pub const VERSION_CODE: u32 = 210;
 pub const MIN_SDK: u32 = 24;
 pub const TARGET_SDK: u32 = 36;
 /// `.so` alignment inside the APK: 16 KiB, so libraries can be mmapped on

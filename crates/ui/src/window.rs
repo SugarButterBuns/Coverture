@@ -4,7 +4,8 @@
 //! Input is matched against the areas ([`Region`]) of the last frame, topmost first, down to the
 //! first opaque one. One gesture has one owner: a tap target, or, once the finger moved further
 //! than [`SLOP`], the topmost area that wants a drag in that direction. When a drag wins, the tap
-//! is off for good, so a swipe can never end as a click on something.
+//! is off for good, so a swipe can never end as a click on something. The same goes for a swipe that
+//! nothing wants, once it is longer than [`TAP_REACH`].
 
 use std::any::Any;
 use std::cell::{Cell, OnceCell, RefCell};
@@ -21,6 +22,8 @@ use crate::ui::{Axis, Drag, DragEvent, DragPhase, Id, Region, Ui};
 
 /// How far a finger moves before a touch becomes a drag.
 pub const SLOP: f32 = 8.0;
+/// How far a finger may stray and still tap, when nothing takes the movement as a drag.
+const TAP_REACH: f32 = 24.0;
 const LONG_PRESS: Duration = Duration::from_millis(500);
 /// In a list, a touch only looks pressed after this long: most are the start of a scroll.
 const PRESS_DELAY: Duration = Duration::from_millis(80);
@@ -350,10 +353,12 @@ impl WindowInner {
                     None
                 }
                 a => {
-                    // Off the target for good once the finger left it (with nothing to drag).
+                    // Off the target for good once the finger left it or went too far for a tap
+                    // (rows are wide), with nothing to drag.
                     if a.is_none()
                         && let Some(id) = p.target
-                        && !p.under.iter().any(|r| r.id == id && r.rect.inset(-SLOP, -SLOP).contains(pos))
+                        && (d.x.hypot(d.y) > TAP_REACH
+                            || !p.under.iter().any(|r| r.id == id && r.rect.inset(-SLOP, -SLOP).contains(pos)))
                     {
                         p.target = None;
                         self.long_press.stop();
@@ -801,6 +806,27 @@ mod tests {
         assert!(take(&log).is_empty() && !scroll.is_moving());
         w.tap(Point::new(50.0, 300.0));
         assert_eq!(take(&log).len(), 1);
+    }
+
+    /// Nothing here moves sideways, so nothing takes the swipe over; it is no tap either way.
+    #[test]
+    fn a_swipe_nobody_wants_is_not_a_click() {
+        let (_p, w, log, _) = setup();
+        let sideways = |dx: f32, steps: i32| -> Vec<Point> {
+            (0..=steps).map(|i| Point::new(200.0 + dx * i as f32 / steps as f32, 350.0)).collect()
+        };
+        for (dx, steps) in [(-150.0, 10), (150.0, 10), (90.0, 1), (30.0, 4)] {
+            w.drag(&sideways(dx, steps));
+            assert!(take(&log).is_empty(), "{dx} in {steps} steps");
+        }
+        // Not even when the finger comes back.
+        let mut there_and_back = sideways(100.0, 5);
+        there_and_back.extend(sideways(100.0, 5).into_iter().rev());
+        w.drag(&there_and_back);
+        assert!(take(&log).is_empty());
+        // A shaky tap still is one.
+        w.drag(&sideways(14.0, 3));
+        assert_eq!(take(&log), ["row 3"]);
     }
 
     #[test]

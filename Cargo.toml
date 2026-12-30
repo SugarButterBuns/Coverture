@@ -20,7 +20,8 @@ default-members = ["crates/app"]
 exclude = ["vendor"]
 
 [workspace.package]
-version = "1.0.0"
+# The app's version. `VERSION_CODE` in crates/apkbuild/src/build.rs goes up with it.
+version = "2.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 

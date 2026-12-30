@@ -687,7 +687,7 @@ globals! {
 
 globals! {
     AboutState {
-        prop version get_version set_version: SharedString = "2.0.0".into();
+        prop version get_version set_version: SharedString = env!("CARGO_PKG_VERSION").into();
         prop songs get_songs set_songs: i32 = Default::default();
         prop albums get_albums set_albums: i32 = Default::default();
         prop artists get_artists set_artists: i32 = Default::default();

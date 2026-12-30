@@ -61,7 +61,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "apkbuild"
-version = "0.1.0"
+version = "2.1.0"
 dependencies = [
  "aes",
  "anyhow",
@@ -367,7 +367,7 @@ dependencies = [
 
 [[package]]
 name = "coverture"
-version = "1.0.0"
+version = "2.1.0"
 dependencies = [
  "coverture-android",
  "coverture-core",
@@ -442,7 +442,7 @@ dependencies = [
 
 [[package]]
 name = "coverture-ui"
-version = "1.0.0"
+version = "2.1.0"
 dependencies = [
  "arboard",
  "femtovg",
@@ -2263,7 +2263,7 @@ checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "resgen"
-version = "1.0.0"
+version = "2.1.0"
 dependencies = [
  "resvg",
  "roxmltree",

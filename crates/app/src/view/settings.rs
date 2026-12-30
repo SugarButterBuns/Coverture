@@ -284,8 +284,7 @@ impl Cx<'_, '_> {
     fn page_scroll(&mut self, page: Screen) -> Rc<Scroll> {
         let local = &self.g.local.settings;
         let scroll = local.scrolls.get(page as u32);
-        let id = self.ui.id(("open", page));
-        if self.ui.state(id, || true).replace(false) && self.g.nav.get_direction() > 0 {
+        if self.g.local.nav.fresh.get() {
             scroll.set(0.0);
         }
         scroll

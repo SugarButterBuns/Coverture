@@ -245,6 +245,21 @@ fn saves_are_debounced_and_session_end_saves_immediately() {
     assert_eq!(repo.read_raw().unwrap().unwrap().repeat_mode, RepeatMode::None);
 }
 
+/// The app may be stopped at any time while paused (an update, low memory): the place must be kept.
+#[test]
+fn pausing_saves_the_position() {
+    let dir = temp_dir("pause");
+    let tracks = long_tracks(1, 60);
+    let (m, _) = manager(&tracks, &dir, Duration::from_millis(100));
+    let repo = PersistenceRepository::new(&dir);
+    m.play(PlaybackCommand::new(None, None, tracks.clone(), false).unwrap());
+    wait_until(T, || repo.read_raw().unwrap().is_some());
+    let early = repo.read_raw().unwrap().unwrap().position_ms;
+    std::thread::sleep(Duration::from_millis(700));
+    m.set_playing(false);
+    wait_until(T, || repo.read_raw().unwrap().unwrap().position_ms >= early + 500);
+}
+
 #[test]
 fn start_reasons_map_to_deferred_actions() {
     assert_eq!(StartReason::Activity.deferred_action(), None);

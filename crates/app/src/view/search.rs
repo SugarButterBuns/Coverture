@@ -29,8 +29,7 @@ impl Cx<'_, '_> {
         let g = self.g.clone();
         let (s, local) = (&g.search, &g.local.search);
         let p = self.p;
-        let id = self.ui.id("open");
-        let fresh = self.ui.state(id, || true).replace(false) && g.nav.get_direction() > 0;
+        let fresh = g.local.nav.fresh.get();
         if fresh {
             local.scroll.set(0.0);
         }

@@ -1011,6 +1011,11 @@ impl<T: Track> State<T> {
         h.seq += 1;
         h.engine.send(if playing { Cmd::Play { seq: h.seq } } else { Cmd::Pause { seq: h.seq } });
         self.on_play_when_ready_changed(ctx);
+        // The process may be stopped any time from now on: keep the place in the song. (The
+        // original saved only at the next change of the queue.)
+        if !playing {
+            self.defer_save(ctx);
+        }
     }
 
     /// `onPlayWhenReadyChanged`: session flag and audio-effect session; the play state is

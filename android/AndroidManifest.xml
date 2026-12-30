@@ -3,7 +3,7 @@
 Coverture (Rust) manifest: framework-only translation of original/app/src/main/AndroidManifest.xml.
 
 - No uses-sdk / versionCode / versionName here: apkbuild's resource linker adds them
-  (min 24, target 36, 200 / 2.0.0).
+  (min 24, target 36, 210 / 2.1.0).
 - `package` is the release applicationId; debug builds are renamed by apkbuild's resource
   linker. apkbuild replaces the dollar-brace applicationId placeholder
   (lockscreen taskAffinity) with the real id before linking.

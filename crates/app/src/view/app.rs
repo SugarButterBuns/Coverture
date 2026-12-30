@@ -21,6 +21,9 @@ const HANDLE: f32 = 64.0;
 pub struct NavState {
     screen: Cell<Option<Screen>>,
     since: Cell<Duration>,
+    /// This frame is the first one of a screen that was opened (not come back to). Widget state
+    /// can't tell: it is forgotten while the open player hides the screen.
+    pub fresh: Cell<bool>,
     /// Where the player sheet or the queue was when a finger took hold of it.
     held: Cell<f32>,
 }
@@ -144,9 +147,9 @@ impl Cx<'_, '_> {
         let win = self.win;
         let screen = g.nav.get_screen();
         let nav = &g.local.nav;
-        if let Some(was) = nav.screen.replace(Some(screen))
-            && was != screen
-        {
+        let was = nav.screen.replace(Some(screen));
+        nav.fresh.set(was != Some(screen) && g.nav.get_direction() > 0);
+        if was.is_some_and(|was| was != screen) {
             nav.since.set(self.ui.now().max(Duration::from_millis(1)));
         }
         let mut t = 1.0;

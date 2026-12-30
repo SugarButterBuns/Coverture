@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use coverture_ui::runtime::EventLoopProxy;
-use coverture_ui::{EventLoopError, Platform, PlatformError, Scene, WeakWindow, Window, WindowAdapter, update_timers};
+use coverture_ui::{EventLoopError, ImeRequest, Platform, PlatformError, Scene, WeakWindow, Window, WindowAdapter, update_timers};
 
 type OnFrame = Box<dyn FnMut(Scene)>;
 type Queue = Arc<Mutex<Vec<Box<dyn FnOnce() + Send>>>>;
@@ -19,6 +19,8 @@ pub struct Headless {
     time: Cell<Option<Duration>>,
     queue: Queue,
     windows: RefCell<Vec<WeakWindow>>,
+    /// Whether a text field asks for the on-screen keyboard.
+    pub keyboard: Rc<Cell<bool>>,
     /// Sees every frame that [`pump`](Headless::pump) builds.
     pub on_frame: RefCell<Option<OnFrame>>,
 }
@@ -34,12 +36,19 @@ impl EventLoopProxy for Proxy {
 struct Handle(Rc<Headless>);
 impl Platform for Handle {
     fn create_window(&self, w: &Window) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
-        struct Nothing;
-        impl WindowAdapter for Nothing {
+        struct Adapter(Rc<Cell<bool>>);
+        impl WindowAdapter for Adapter {
             fn request_redraw(&self) {}
+            fn ime_request(&self, request: ImeRequest) {
+                match request {
+                    ImeRequest::Enable(_) => self.0.set(true),
+                    ImeRequest::Disable => self.0.set(false),
+                    _ => {}
+                }
+            }
         }
         self.0.windows.borrow_mut().push(w.downgrade());
-        Ok(Rc::new(Nothing))
+        Ok(Rc::new(Adapter(self.0.keyboard.clone())))
     }
     fn now(&self) -> Duration {
         self.0.time.get().unwrap_or_else(|| self.0.start.elapsed())
@@ -54,6 +63,7 @@ impl Headless {
             time: Cell::new(by_hand.then_some(Duration::from_millis(1))),
             queue: Queue::default(),
             windows: RefCell::default(),
+            keyboard: Rc::default(),
             on_frame: RefCell::default(),
         });
         coverture_ui::set_platform(Rc::new(Handle(h.clone())), Some(Box::new(Proxy(h.queue.clone()))))

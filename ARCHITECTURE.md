@@ -38,7 +38,7 @@ truth for behaviour: when in doubt, read the Kotlin and do what it does.
 | | |
 |---|---|
 | applicationId | `io.github.sugarbutterbuns.coverture` (debug: `.debug` suffix) |
-| versionName / versionCode | `2.0.0` / `200` (must stay > 100) |
+| versionName / versionCode | `2.1.0` / `210` (workspace version in `Cargo.toml` / `VERSION_CODE` in apkbuild; both go up with every release) |
 | minSdk / targetSdk | 24 / 36 (platform jar: SDK `platforms/android-36`) |
 | ABIs | arm64-v8a, armeabi-v7a, x86_64, x86 (+ universal APK) |
 | Native library | `libcoverture.so` (crate `crates/app`, cdylib) |

@@ -90,8 +90,8 @@ fn real_main() -> Result<()> {
             let sdk = sdk::Sdk::locate()?;
             let v = build::Variant {
                 application_id: if debug { format!("{}.debug", build::APPLICATION_ID) } else { build::APPLICATION_ID.to_string() },
-                version_name: if debug { "2.0.0-DEBUG".into() } else { "2.0.0".into() },
-                version_code: 200,
+                version_name: if debug { format!("{}-DEBUG", build::VERSION_NAME) } else { build::VERSION_NAME.into() },
+                version_code: build::VERSION_CODE,
                 debug,
             };
             let entries = build::link_resources(&sdk, &build::workspace_root().join("android"), &v)?;

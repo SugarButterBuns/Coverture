@@ -169,6 +169,22 @@ fn swiping_between_tabs() {
     assert_eq!((tab(), a.hits.get()), (0, 0));
 }
 
+/// With a single tab there is nothing to swipe to; 2.0 then played the song under the finger.
+#[test]
+fn swiping_sideways_with_one_tab_plays_nothing() {
+    let a = app(true);
+    a.ui.global::<HomeState>().set_tabs([HomeTabKind::Songs].into());
+    a.platform.advance(200);
+    for (x, dx) in [(350.0, -290.0), (60.0, 290.0), (200.0, 60.0), (200.0, -40.0)] {
+        for ms in [48, 200] {
+            a.swipe((x, 500.0), (dx, 0.0), ms);
+            assert_eq!(a.hits.get(), 0, "{dx} from {x} in {ms} ms");
+        }
+    }
+    a.swipe((200.0, 500.0), (0.0, 0.0), 32);
+    assert_eq!(a.hits.get(), 1);
+}
+
 #[test]
 fn the_message_bar_hides_nothing_for_long() {
     let a = app(true);
@@ -179,6 +195,40 @@ fn the_message_bar_hides_nothing_for_long() {
     a.platform.advance(Duration::from_secs(8).as_millis() as u64);
     a.swipe((30.0, 715.0), (0.0, 0.0), 32);
     assert_eq!(a.hits.get(), 1);
+}
+
+/// The page behind the open player is not drawn. It must still be as it was when the player closes.
+#[test]
+fn the_player_leaves_the_page_behind_it_alone() {
+    let a = app(false);
+    let peek = || {
+        a.ui.invoke_expand_sheet();
+        a.platform.advance(64);
+        assert!(a.open());
+        a.close();
+        a.platform.advance(400);
+    };
+    a.mock.demo_playback(false);
+    let above_the_bar = || {
+        a.ui.window().request_redraw();
+        a.platform.advance(3000);
+        let px = coverture_ui::render::soft::SoftRenderer::new().render(&a.ui.window().build()).to_vec();
+        px[..(W * 2.0) as usize * 1500 * 4].to_vec()
+    };
+    a.mock.navigate(Screen::About, None);
+    a.platform.advance(400);
+    let top = above_the_bar();
+    a.swipe((200.0, 700.0), (0.0, -400.0), 200);
+    let scrolled = above_the_bar();
+    assert!(top != scrolled, "the page scrolls");
+    peek();
+    assert!(above_the_bar() == scrolled, "the page went back to its top");
+
+    a.mock.navigate(Screen::Search, None);
+    a.platform.advance(400);
+    assert!(a.platform.keyboard.get(), "a new search starts with the keyboard");
+    peek();
+    assert!(!a.platform.keyboard.get(), "the keyboard came back by itself");
 }
 
 /// The colour at a point of the window (in logical pixels).
