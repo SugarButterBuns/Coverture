@@ -900,14 +900,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "挙動"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "黒基調"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "漆黒のテーマを使用"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "コンテンツ"

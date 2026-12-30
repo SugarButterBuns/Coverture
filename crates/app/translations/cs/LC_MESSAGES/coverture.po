@@ -961,14 +961,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Chování"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Černý motiv"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Použít kompletně černý tmavý motiv"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Obsah"

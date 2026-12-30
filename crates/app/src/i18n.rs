@@ -1,18 +1,22 @@
-//! Translations for strings resolved in Rust: a core [`Localizer`] backed by the same gettext
-//! catalogs (`translations/<lang>/LC_MESSAGES/coverture.po`) that Slint bundles for `@tr`, so
-//! view-model texts, toasts and notifications built by the core localize exactly like the UI.
+//! Translations: the gettext catalogs (`translations/<lang>/LC_MESSAGES/coverture.po`) for the
+//! views ([`tr`], [`tr_fmt`], [`plural`]) and, as a core [`Localizer`], for view-model texts,
+//! toasts and notifications built by the core.
 //!
-//! The catalogs use Slint's placeholder syntax (`{0}`, `{n}`); the core formats Java templates
+//! The catalogs use brace placeholders (`{0}`, `{n}`); the core formats Java templates
 //! (`%1$s`, `%.1f`, `%d`). Each translated template is converted back, taking every argument's
 //! conversion (e.g. the `.1f` precision of `fmt_db_pos`) from the original English template.
 //! Plural forms are chosen by evaluating the catalog's `Plural-Forms` expression.
 //!
 //! [`localizer()`] is the process-wide instance; [`set_language`] switches it at runtime.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use coverture_core::text::{EnglishLocalizer, Localizer, english_string, PLURALS};
+use coverture_ui::SharedString;
+
+use crate::generated::string_keys::{PLURALS as UI_PLURALS, STRINGS};
 
 mod catalogs {
     include!(concat!(env!("OUT_DIR"), "/catalogs.rs"));
@@ -218,7 +222,7 @@ fn eval(e: &Expr, n: i64) -> i64 {
 // ---------------------------------------------------------------------------------------------
 // .po parsing
 
-/// One language's translations (templates still in Slint syntax).
+/// One language's translations (templates with brace placeholders).
 pub struct Catalog {
     /// Bundled language name (`de`, `pt_BR`).
     pub language: &'static str,
@@ -347,7 +351,7 @@ impl Catalog {
         Catalog { language, strings, plurals, plural_expr }
     }
 
-    /// The translated template (Slint syntax) of a string resource.
+    /// The translated template (brace placeholders) of a string resource.
     pub fn raw(&self, key: &str) -> Option<&str> {
         self.strings.get(key).map(String::as_str)
     }
@@ -401,9 +405,9 @@ fn java_specs(template: &str) -> Vec<String> {
     specs
 }
 
-/// Convert a Slint-syntax template (`{0}`, `{n}`, `{{`) to a Java one, with each argument's
+/// Convert a brace template (`{0}`, `{n}`, `{{`) to a Java one, with each argument's
 /// conversion taken from `specs`.
-fn slint_to_java(template: &str, specs: &[String]) -> String {
+fn braces_to_java(template: &str, specs: &[String]) -> String {
     let mut out = String::with_capacity(template.len() + 8);
     let mut chars = template.chars().peekable();
     while let Some(c) = chars.next() {
@@ -513,7 +517,7 @@ impl Localizer for CatalogLocalizer {
             && let Some(t) = cat.raw(key)
         {
             let specs = english.map(java_specs).unwrap_or_default();
-            return Some(slint_to_java(t, &specs));
+            return Some(braces_to_java(t, &specs));
         }
         english.map(str::to_owned)
     }
@@ -525,7 +529,7 @@ impl Localizer for CatalogLocalizer {
             let i = cat.plural_index(count);
             if let Some(t) = forms.get(i).or(forms.last()).filter(|t| !t.is_empty()) {
                 let english = PLURALS.iter().find(|(k, _, _)| *k == key).map(|(_, _, other)| *other).unwrap_or("%d");
-                return Some(slint_to_java(t, &java_specs(english)));
+                return Some(braces_to_java(t, &java_specs(english)));
             }
         }
         EnglishLocalizer.plural(key, count)
@@ -542,6 +546,95 @@ pub fn localizer() -> Arc<CatalogLocalizer> {
 /// Switch the process-wide localizer.
 pub fn set_language(tag: &str) {
     localizer().set_locale(tag);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Texts of the views
+
+/// The views' language. Kept apart from the process-wide localizer: a window can preview another.
+#[derive(Default)]
+struct UiLanguage {
+    catalog: Option<Arc<Catalog>>,
+    /// Finished texts by key: a view asks for the same ones in every frame.
+    cache: HashMap<String, SharedString>,
+}
+
+thread_local! {
+    static UI: RefCell<UiLanguage> = RefCell::default();
+}
+
+/// Switches the language of the views (a bundled name such as `de`, `""` for English).
+pub fn set_ui_language(language: &str) {
+    UI.with(|u| {
+        let mut u = u.borrow_mut();
+        if u.catalog.as_ref().map_or("", |c| c.language) != language {
+            *u = UiLanguage { catalog: catalog(language), cache: HashMap::new() };
+        }
+    });
+    coverture_ui::mark_dirty();
+}
+
+/// Fills `{0}`, `{1}`, … and `{n}` (the first one) of a template.
+fn fill(template: &str, args: &[&str]) -> String {
+    let mut out = String::with_capacity(template.len() + 16);
+    let mut rest = template;
+    while let Some(i) = rest.find(['{', '}']) {
+        out.push_str(&rest[..i]);
+        let brace = &rest[i..i + 1];
+        rest = &rest[i + 1..];
+        if let Some(r) = rest.strip_prefix(brace) {
+            out.push_str(brace);
+            rest = r;
+        } else if brace == "{"
+            && let Some((name, r)) = rest.split_once('}')
+        {
+            let index = if name == "n" { Some(0) } else { name.parse().ok() };
+            out.push_str(index.and_then(|i: usize| args.get(i)).copied().unwrap_or(""));
+            rest = r;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The text of the string resource `key` in the views' language (the key itself if unknown).
+pub fn tr(key: &str) -> SharedString {
+    UI.with(|u| {
+        let mut u = u.borrow_mut();
+        if let Some(t) = u.cache.get(key) {
+            return t.clone();
+        }
+        let t: SharedString = fill(raw(&u, key).unwrap_or(key), &[]).into();
+        u.cache.insert(key.to_owned(), t.clone());
+        t
+    })
+}
+
+fn raw<'a>(u: &'a UiLanguage, key: &str) -> Option<&'a str> {
+    let english = || STRINGS.binary_search_by(|(k, _)| (*k).cmp(key)).ok().map(|i| STRINGS[i].1);
+    u.catalog.as_ref().and_then(|c| c.raw(key)).or_else(english)
+}
+
+/// Like [`tr`], with arguments.
+pub fn tr_fmt(key: &str, args: &[&str]) -> SharedString {
+    UI.with(|u| fill(raw(&u.borrow(), key).unwrap_or(key), args).into())
+}
+
+/// The form of the plural resource `key` for `n`, with the number filled in.
+pub fn plural(key: &str, n: i32) -> SharedString {
+    UI.with(|u| {
+        let u = u.borrow();
+        let translated = u.catalog.as_ref().and_then(|c| {
+            let forms = c.plurals.get(key)?;
+            forms.get(c.plural_index(n as i64)).or(forms.last()).filter(|t| !t.is_empty())
+        });
+        let english = || {
+            let (_, one, other) = UI_PLURALS.iter().find(|(k, ..)| *k == key)?;
+            Some(if n == 1 { *one } else { *other })
+        };
+        let n = n.to_string();
+        translated.map(String::as_str).or_else(english).map_or_else(|| n.clone(), |t| fill(t, &[&n])).into()
+    })
 }
 
 #[cfg(test)]
@@ -565,10 +658,21 @@ mod tests {
 
     #[test]
     fn template_conversion() {
-        assert_eq!(slint_to_java("+{0} dB", &java_specs("+%.1f dB")), "+%1$.1f dB");
-        assert_eq!(slint_to_java("{1} • {0}", &java_specs("%1$s • %2$s")), "%2$s • %1$s");
-        assert_eq!(slint_to_java("{n} Lieder", &[]), "%1$d Lieder");
-        assert_eq!(slint_to_java("100% {{x}}", &[]), "100%% {x}");
+        assert_eq!(braces_to_java("+{0} dB", &java_specs("+%.1f dB")), "+%1$.1f dB");
+        assert_eq!(braces_to_java("{1} • {0}", &java_specs("%1$s • %2$s")), "%2$s • %1$s");
+        assert_eq!(braces_to_java("{n} Lieder", &[]), "%1$d Lieder");
+        assert_eq!(braces_to_java("100% {{x}}", &[]), "100%% {x}");
+    }
+
+    #[test]
+    fn view_texts() {
+        assert!(STRINGS.is_sorted_by_key(|s| s.0), "looked up by binary search");
+        assert_eq!(fill("{1} • {0} {{x}}", &["a", "b"]), "b • a {x}");
+        assert_eq!((&*tr("lbl_songs"), &*plural("fmt_song_count", 1)), ("Songs", "1 song"));
+        set_ui_language("de");
+        assert_eq!((&*tr("lbl_songs"), &*plural("fmt_song_count", 3)), ("Lieder", "3 Lieder"));
+        set_ui_language("");
+        assert_eq!(&*tr("no_such_key"), "no_such_key");
     }
 
     #[test]

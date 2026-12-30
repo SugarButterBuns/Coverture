@@ -5,7 +5,7 @@
 mod common;
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::*;
 use playback::engine::{Capture, CaptureEvent};
@@ -771,5 +771,76 @@ fn failing_sink_backs_off_and_recovers() {
     let after = m.progression().elapsed_position_ms();
     assert!(after + 100 >= before, "position went back from {before} to {after}");
     wait_event(&rx, T, |e| matches!(e, PlaybackEvent::IndexMoved { index: Some(1) }));
+    m.set_playing(false);
+}
+/// A sink with a big buffer that wants to be left alone while it is full. Counts the looks at its
+/// clock and the volumes it gets.
+struct LazySink {
+    inner: NullSink,
+    looks: Arc<std::sync::atomic::AtomicU32>,
+    volumes: Arc<Mutex<Vec<f32>>>,
+}
+
+impl AudioSink for LazySink {
+    fn configure(&mut self, format: SinkFormat) -> Result<(), SinkError> {
+        self.inner.configure(format)
+    }
+    fn write(&mut self, samples: &[f32]) -> Result<usize, SinkError> {
+        self.inner.write(samples)
+    }
+    fn refill_after(&self) -> Duration {
+        Duration::from_millis(500)
+    }
+    fn play(&mut self) {
+        self.inner.play()
+    }
+    fn pause(&mut self) {
+        self.inner.pause()
+    }
+    fn flush(&mut self) {
+        self.inner.flush()
+    }
+    fn played_frames(&self) -> u64 {
+        self.looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.inner.played_frames()
+    }
+    fn set_volume(&mut self, volume: f32) -> bool {
+        self.volumes.lock().unwrap().push(volume);
+        true
+    }
+}
+
+/// With the screen off the processor should sleep between refills; what the user does and the end
+/// of a song still get through at once.
+#[test]
+fn the_engine_sleeps_while_the_sink_is_full() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let a = TestTrack::new("a", ramp_wav(8000, 1, 8000 * 4, 0), 4000);
+    let b = TestTrack::new("b", ramp_wav(8000, 1, 8000 * 3, 0), 3000);
+    let (looks, volumes) = (Arc::new(AtomicU32::new(0)), Arc::new(Mutex::new(Vec::new())));
+    let sink = LazySink {
+        inner: NullSink::realtime(1.0, Duration::from_millis(1000)),
+        looks: looks.clone(),
+        volumes: volumes.clone(),
+    };
+    let m = manager_with(Box::new(sink), vec![a.clone(), b.clone()], Default::default(), None);
+    let rx = m.subscribe();
+    play_all(&m, &[a, b]);
+    wait_until(T, || m.progression().is_advancing);
+    let start = Instant::now();
+    std::thread::sleep(Duration::from_millis(1500));
+    let before = looks.load(Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(1000));
+    let n = looks.load(Ordering::SeqCst) - before;
+    assert!(n < 60, "looked at the clock {n} times in a second");
+    // A volume change does not wait for the next refill.
+    m.set_duck_volume(0.25);
+    let asked = Instant::now();
+    wait_until(T, || volumes.lock().unwrap().last() == Some(&0.25));
+    assert!(asked.elapsed() < Duration::from_millis(200), "ducking took {:?}", asked.elapsed());
+    // Nor does the switch to the next song.
+    wait_event(&rx, T, |e| matches!(e, PlaybackEvent::IndexMoved { index: Some(1) }));
+    let at = start.elapsed();
+    assert!((Duration::from_millis(3700)..Duration::from_millis(4300)).contains(&at), "the next song came after {at:?}");
     m.set_playing(false);
 }

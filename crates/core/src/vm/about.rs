@@ -139,7 +139,7 @@ const fn pref(key: &'static str, title: &'static str, summary: Option<&'static s
     Pref { key, title, summary, kind }
 }
 
-const THEMES: &[(&str, i32)] = &[("set_theme_auto", -1), ("set_theme_day", 1), ("set_theme_night", 2)];
+const THEMES: &[(&str, i32)] = &[("set_theme_auto", -1), ("set_theme_day", 1), ("set_theme_night", 2), ("set_theme_oled", keys::THEME_OLED)];
 const COVER_MODES: &[(&str, i32)] = &[
     ("set_cover_mode_off", 0xA11C),
     ("set_cover_mode_save_space", 0xA125),
@@ -218,7 +218,6 @@ const SCREEN_UI: &[PrefCategory] = &[PrefCategory {
             prefs: &[
                 pref(keys::THEME, "set_theme", None, PrefKind::IntList { default: -1, entries: THEMES, simple_summary: true }),
                 pref(keys::ACCENT, "set_accent", None, PrefKind::Dialog(PrefDialog::Accent)),
-                pref(keys::BLACK_THEME, "set_black_mode", Some("set_black_mode_desc"), PrefKind::Switch { default: false }),
                 pref(keys::ROUND_MODE, "set_round_mode", Some("set_round_mode_desc"), PrefKind::Switch { default: true }),
             ],
         }];
@@ -360,6 +359,9 @@ impl SettingsViewModel {
     /// An int list's value.
     pub fn int_value(&self, p: &Pref) -> i32 {
         let PrefKind::IntList { default, .. } = p.kind else { return 0 };
+        if p.key == keys::THEME {
+            return self.rt.settings().theme_choice();
+        }
         self.rt.settings().prefs().get_int(p.key, default)
     }
 
@@ -403,12 +405,16 @@ impl SettingsViewModel {
             return PrefClick::Done;
         }
         self.rt.settings().prefs().put(p.key, crate::settings::Value::Bool(v));
-        if p.key == keys::BLACK_THEME { PrefClick::Recreate } else { PrefClick::Done }
+        PrefClick::Done
     }
 
     /// Choose an int list entry.
     pub fn set_int(&self, p: &Pref, v: i32) -> PrefClick {
+        if p.key == keys::THEME {
+            self.rt.settings().set_theme_choice(v);
+            return PrefClick::Recreate;
+        }
         self.rt.settings().prefs().put(p.key, crate::settings::Value::Int(v));
-        if p.key == keys::THEME { PrefClick::Recreate } else { PrefClick::Done }
+        PrefClick::Done
     }
 }

@@ -1,13 +1,13 @@
-//! Minimal EGL (1.4) bindings and the per-window OpenGL ES context handed to FemtoVG.
+//! Minimal EGL (1.4) bindings and the per-window OpenGL ES context handed to the renderer.
 //!
 //! Hand-written instead of `khronos-egl` so only EGL 1.4 symbols (present since API 24) are
 //! referenced; GL functions are resolved at run time from `libGLESv2.so` / `eglGetProcAddress`.
 
 use std::cell::Cell;
 use std::ffi::{CStr, c_char, c_void};
-use std::num::NonZeroU32;
 use std::rc::Rc;
 
+use coverture_ui::Rect;
 use ndk_sys::ANativeWindow;
 
 type EGLDisplay = *mut c_void;
@@ -35,6 +35,8 @@ const EGL_NATIVE_VISUAL_ID: EGLint = 0x302E;
 const EGL_WIDTH: EGLint = 0x3057;
 const EGL_HEIGHT: EGLint = 0x3056;
 const EGL_DRAW: EGLint = 0x3059;
+const EGL_EXTENSIONS: EGLint = 0x3055;
+const EGL_BUFFER_AGE: EGLint = 0x313D;
 const EGL_SUCCESS: EGLint = 0x3000;
 const EGL_CONTEXT_LOST: EGLint = 0x300E;
 
@@ -59,6 +61,8 @@ unsafe extern "C" {
     fn eglDestroySurface(dpy: EGLDisplay, surface: EGLSurface) -> EGLBoolean;
     fn eglDestroyContext(dpy: EGLDisplay, ctx: EGLContext) -> EGLBoolean;
     fn eglGetError() -> EGLint;
+    fn eglQueryString(dpy: EGLDisplay, name: EGLint) -> *const c_char;
+    fn eglQuerySurface(dpy: EGLDisplay, surface: EGLSurface, attribute: EGLint, value: *mut EGLint) -> EGLBoolean;
     fn eglGetProcAddress(name: *const c_char) -> *const c_void;
     fn eglGetCurrentContext() -> EGLContext;
     fn eglGetCurrentSurface(readdraw: EGLint) -> EGLSurface;
@@ -70,7 +74,47 @@ fn egl_error(what: &str) -> BoxError {
     format!("{what} failed: EGL error {:#x}", unsafe { eglGetError() }).into()
 }
 
+/// `eglSetDamageRegionKHR` and `eglSwapBuffersWithDamageKHR`: rectangles of x, y, width, height
+/// from the bottom left corner.
+type RegionFn = unsafe extern "C" fn(EGLDisplay, EGLSurface, *const EGLint, EGLint) -> EGLBoolean;
+
+/// What the driver offers for drawing only parts of a frame.
+#[derive(Default)]
+struct Partial {
+    /// `EGL_BUFFER_AGE` can be asked.
+    age: bool,
+    /// Tells the driver what will be drawn, so that it leaves the other tiles alone.
+    set_region: Option<RegionFn>,
+    /// Tells the system what changed on the screen.
+    swap_region: Option<RegionFn>,
+}
+
+impl Partial {
+    unsafe fn find(display: EGLDisplay) -> Self {
+        unsafe {
+            let list = eglQueryString(display, EGL_EXTENSIONS);
+            if list.is_null() {
+                return Self::default();
+            }
+            let list = CStr::from_ptr(list).to_string_lossy();
+            let has = |name: &str| list.split(' ').any(|e| e == name);
+            let function = |extension: &str, name: &CStr| {
+                let p = if has(extension) { eglGetProcAddress(name.as_ptr()) } else { std::ptr::null() };
+                (!p.is_null()).then(|| std::mem::transmute::<*const c_void, RegionFn>(p))
+            };
+            let set_region = function("EGL_KHR_partial_update", c"eglSetDamageRegionKHR");
+            Partial {
+                age: set_region.is_some() || has("EGL_EXT_buffer_age"),
+                set_region,
+                swap_region: function("EGL_KHR_swap_buffers_with_damage", c"eglSwapBuffersWithDamageKHR")
+                    .or_else(|| function("EGL_EXT_swap_buffers_with_damage", c"eglSwapBuffersWithDamageEXT")),
+            }
+        }
+    }
+}
+
 struct Display {
+    partial: Partial,
     display: EGLDisplay,
     config: EGLConfig,
     visual_id: EGLint,
@@ -141,8 +185,13 @@ fn init_display() -> Result<Rc<Display>, BoxError> {
         let mut visual_id = 0;
         eglGetConfigAttrib(display, config, EGL_NATIVE_VISUAL_ID, &mut visual_id);
         let gles_lib = libc::dlopen(c"libGLESv2.so".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
-        log::info!("EGL {major}.{minor} initialized (GLES{} config, visual {visual_id:#x})", if gles3 { 3 } else { 2 });
-        Ok(Rc::new(Display { display, config, visual_id, gles3, gles_lib }))
+        let partial = Partial::find(display);
+        log::info!(
+            "EGL {major}.{minor} initialized (GLES{} config, visual {visual_id:#x}, partial drawing: {})",
+            if gles3 { 3 } else { 2 },
+            partial.age
+        );
+        Ok(Rc::new(Display { partial, display, config, visual_id, gles3, gles_lib }))
     }
 }
 
@@ -280,13 +329,43 @@ impl GlContext {
         Ok(())
     }
 
-    fn swap(&self) -> Result<(), BoxError> {
+    /// How many frames ago the buffer that is drawn to next was shown; 0: unknown.
+    pub(crate) fn buffer_age(&self) -> usize {
+        let (surface, mut age) = (self.window_surface.get(), 0);
+        if surface.is_null() || !self.display.partial.age {
+            return 0;
+        }
+        match unsafe { eglQuerySurface(self.display.display, surface, EGL_BUFFER_AGE, &mut age) } {
+            0 => 0,
+            _ => usize::try_from(age).unwrap_or(0),
+        }
+    }
+
+    /// Announces that only `areas` will be drawn. After [`buffer_age`](Self::buffer_age), before
+    /// anything is drawn.
+    pub(crate) fn set_region(&self, areas: &[Rect], height: u32) {
+        let surface = self.window_surface.get();
+        if let Some(f) = self.display.partial.set_region.filter(|_| !surface.is_null()) {
+            let r = region(areas, height);
+            // Only a hint: without it the driver keeps the whole buffer.
+            if unsafe { f(self.display.display, surface, r.as_ptr(), areas.len() as EGLint) } == 0 {
+                log::debug!("{}", egl_error("eglSetDamageRegionKHR"));
+            }
+        }
+    }
+
+    /// Shows what was drawn. `changed` is what looks different from the last frame.
+    pub(crate) fn swap(&self, changed: &[Rect], height: u32) -> Result<(), BoxError> {
         let surface = self.window_surface.get();
         if surface.is_null() {
             return Ok(());
         }
         unsafe {
-            if eglSwapBuffers(self.display.display, surface) == 0 {
+            let swapped = match self.display.partial.swap_region {
+                Some(f) => f(self.display.display, surface, region(changed, height).as_ptr(), changed.len() as EGLint),
+                None => eglSwapBuffers(self.display.display, surface),
+            };
+            if swapped == 0 {
                 let e = eglGetError();
                 if e == EGL_CONTEXT_LOST {
                     self.lost.set(true);
@@ -299,7 +378,7 @@ impl GlContext {
         Ok(())
     }
 
-    fn proc_address(&self, name: &CStr) -> *const c_void {
+    pub(crate) fn proc_address(&self, name: &CStr) -> *const c_void {
         unsafe {
             if !self.display.gles_lib.is_null() {
                 let p = libc::dlsym(self.display.gles_lib, name.as_ptr());
@@ -312,6 +391,11 @@ impl GlContext {
     }
 }
 
+/// Areas as EGL takes them: measured from the bottom of the window.
+fn region(areas: &[Rect], height: u32) -> Vec<EGLint> {
+    areas.iter().flat_map(|r| [r.x as EGLint, height as EGLint - r.bottom() as EGLint, r.w as EGLint, r.h as EGLint]).collect()
+}
+
 impl Drop for GlContext {
     fn drop(&mut self) {
         self.clear_window();
@@ -322,27 +406,5 @@ impl Drop for GlContext {
             eglDestroySurface(self.display.display, self.pbuffer);
             eglDestroyContext(self.display.display, self.context);
         }
-    }
-}
-
-/// The `OpenGLInterface` given to the FemtoVG renderer (shares the context with the window
-/// adapter, which manages its surface).
-pub(crate) struct GlInterface(pub(crate) Rc<GlContext>);
-
-unsafe impl i_slint_renderer_femtovg::opengl::OpenGLInterface for GlInterface {
-    fn ensure_current(&self) -> Result<(), BoxError> {
-        self.0.make_current()
-    }
-
-    fn swap_buffers(&self) -> Result<(), BoxError> {
-        self.0.swap()
-    }
-
-    fn resize(&self, _width: NonZeroU32, _height: NonZeroU32) -> Result<(), BoxError> {
-        Ok(())
-    }
-
-    fn get_proc_address(&self, name: &CStr) -> *const c_void {
-        self.0.proc_address(name)
     }
 }

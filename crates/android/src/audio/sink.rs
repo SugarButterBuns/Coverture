@@ -1,7 +1,7 @@
 //! [`AudioTrackSink`]: `playback`'s [`AudioSink`] on `android.media.AudioTrack`.
 
 use std::cell::RefCell;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use jni::JNIEnv;
 use jni::objects::{GlobalRef, JFloatArray, JMethodID, JShortArray, JValue};
@@ -13,16 +13,14 @@ use crate::rt::{self, JResult, with_env};
 
 /// Frames per JNI write call (and size of the reusable Java array).
 const CHUNK_FRAMES: usize = 2048;
-/// How long `write` may wait for buffer space before returning a partial count.
-const MAX_WRITE_WAIT: Duration = Duration::from_millis(40);
-/// Pause between attempts while the buffer is full, which it is nearly all the time: about one
-/// mixer period. Every attempt copies a whole chunk to Java, and this runs with the screen off too;
-/// with at least half a second buffered, there is no hurry.
-const FULL_BUFFER_WAIT: Duration = Duration::from_millis(20);
-/// Target `AudioTrack` buffer duration (at least; 4× the minimum buffer if that's larger, like
-/// ExoPlayer's 250–750 ms PCM buffers). Margin against decode/IO stalls: pause, seek and volume
-/// changes act on the track directly, so a bigger buffer adds no latency to them.
-const BUFFER_DURATION_MS: u64 = 500;
+/// Target `AudioTrack` buffer duration (at least; 4× the minimum buffer if that's larger). It is
+/// filled in one go and then left alone until half of it was played, so with the screen off the
+/// processor wakes about twice a second; the other half is the margin against decode/IO stalls.
+/// Pause, seek and volume changes act on the track directly, so the size adds no latency to them.
+const BUFFER_DURATION_MS: i64 = 1000;
+/// Limits that target (not the 4× minimum) for formats with many channels or a high rate: the
+/// buffer is shared memory of the audio server.
+const MAX_BUFFER_BYTES: i64 = 2 << 20;
 
 const ENCODING_PCM_16BIT: i32 = 2;
 const ENCODING_PCM_FLOAT: i32 = 4;
@@ -98,7 +96,7 @@ struct State {
 /// session id for external equalizers.
 ///
 /// See the [`AudioSink`] contract for the semantics; notes on this implementation:
-/// * `write` is non-blocking with short sleeps (≤ 40 ms) while the buffer is full.
+/// * `write` never blocks; `refill_after` lets a full buffer run down to half.
 /// * `drain` appends silence after the last samples (lazily, as buffer space frees up) so the
 ///   mixer plays out the final partial period, instead of `stop()` (whose head-position
 ///   reset behaviour differs between devices). The silence is excluded from
@@ -189,7 +187,7 @@ fn create_track(env: &mut JNIEnv, format: SinkFormat, session_id: i32, float: bo
         return Ok(None);
     }
     let frame_bytes = format.channels as i64 * if float { 4 } else { 2 };
-    let target = (rate as i64 * BUFFER_DURATION_MS as i64 / 1000) * frame_bytes;
+    let target = (rate as i64 * BUFFER_DURATION_MS / 1000).min(MAX_BUFFER_BYTES / frame_bytes) * frame_bytes;
     let bytes = target.max(min as i64 * 4).min(i32::MAX as i64) as i32;
     let b = env.new_object("android/media/AudioTrack$Builder", "()V", &[])?;
     env.call_method(&b, "setAudioAttributes", "(Landroid/media/AudioAttributes;)Landroid/media/AudioTrack$Builder;", &[JValue::Object(&attrs)])?;
@@ -378,7 +376,6 @@ impl AudioSink for AudioTrackSink {
         // New data after a drain hint: stop padding.
         state.pad_remaining = 0;
         let mut done = 0usize;
-        let start = Instant::now();
         let r = with_env(|env| {
             while done < total {
                 let Some(t) = &state.track else { return Err(jni::errors::Error::NullPtr("no AudioTrack")) };
@@ -420,17 +417,26 @@ impl AudioSink for AudioTrackSink {
                 state.written += n as u64;
                 state.device_written += n as u64;
                 if n < chunk {
-                    // Buffer full: return what we have, or wait a little for space.
-                    if done > 0 || start.elapsed() >= MAX_WRITE_WAIT || !state.playing {
-                        break;
-                    }
-                    std::thread::sleep(FULL_BUFFER_WAIT);
+                    // Buffer full: see `refill_after`.
+                    break;
                 }
             }
             Ok(())
         });
         r.map_err(|e| SinkError(format!("write: {e}")))?;
         Ok(done)
+    }
+
+    fn refill_after(&self) -> Duration {
+        const SOON: Duration = Duration::from_millis(10);
+        let (mut state, Some(format)) = (self.state.borrow_mut(), self.format) else { return SOON };
+        let Some(half) = state.track.as_ref().map(|t| t.buffer_frames / 2) else { return SOON };
+        let _ = with_env(|env| {
+            state.update_head(env);
+            Ok(())
+        });
+        let queued = state.device_written.saturating_sub(state.head.frames + state.head_offset);
+        Duration::from_secs_f64(queued.saturating_sub(half) as f64 / format.sample_rate as f64).max(SOON)
     }
 
     fn play(&mut self) {

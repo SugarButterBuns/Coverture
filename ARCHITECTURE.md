@@ -10,8 +10,7 @@ truth for behaviour: when in doubt, read the Kotlin and do what it does.
 1. **No Java, Kotlin or C/C++ source anywhere**: not in this repo, and not in
    any dependency. Before adding a crate, check it has no `build.rs` that
    compiles C/C++ (`cc`, `cmake`) or Java (`android-build`, javac, d8). That
-   rules out e.g. Slint's `backend-android-activity` (ships a Java helper and
-   needs Skia), `rusqlite` (bundles SQLite C), `oboe`, `cpal` on Android,
+   rules out e.g. Skia (C++), `rusqlite` (bundles SQLite C), `oboe`, `cpal` on Android,
    `ring` (C/asm) — prefer RustCrypto crates.
 2. Allowed: calling the **Android framework through JNI** (`jni` crate) and the
    **NDK's C APIs** (libandroid, libmediandk, libEGL, libGLESv2/3, liblog,
@@ -83,38 +82,63 @@ crates/
   core/      App logic shared by every front end: settings, home/detail/search
              list generation, sorting, selection, menus, playlist actions,
              view models exposed to the UI. Platform-independent.
-  android/   Everything that talks to Android: JNI runtime, the Slint platform
-             backend (EGL + femtovg on a SurfaceView, touch, keys, IME,
+  ui/        Our own interface layer (`coverture-ui`): scene building, text,
+             touch and keyboard handling, lists, animations, an OpenGL renderer
+             (femtovg) and a software renderer. Knows nothing about music.
+  android/   Everything that talks to Android: JNI runtime, the window host
+             for `ui` (EGL + femtovg on a SurfaceView, touch, keys, IME,
              insets), AudioTrack sink, MediaCodec fallback decoder, SAF /
              MediaStore file access, MediaSession + notification + foreground
              service, MediaBrowserService (Android Auto), widgets, lockscreen
              player, cover ContentProvider, Tasker, permissions.
   app/       `libcoverture.so` (cdylib) for Android and the `coverture-desktop`
-             binary (Windows dev build using Slint's winit backend), and the
-             .slint UI.
+             binary (Windows dev build, `ui`'s winit window), and every screen
+             (`src/view/`).
 android/     AndroidManifest.xml + res/ (icons, widget layouts as framework
              RemoteViews XML, themes, strings for the system-visible labels).
 vendor/      Patched copies of crates.io crates, wired in with [patch.crates-io]
              (parley_engine: no CJK word dictionary; see its COVERTURE-PATCH.md).
 ```
 
-Dependency direction: `app -> core -> {musikr, playback}`; `app -> android ->
-{core, musikr, playback}` (android only on `target_os = "android"`);
+Dependency direction: `app -> core -> {musikr, playback}`; `app -> ui`; `app -> android ->
+{ui, core, musikr, playback}` (android only on `target_os = "android"`);
 `apkbuild -> {dexgen, stubs}`; `stubs -> dexgen`. `musikr` and `playback` do
 not depend on each other or on Android: platform specifics go through traits
 that `android` implements (and that have std/desktop implementations for tests).
 
+## Interface (`crates/ui`, `crates/app/src/view`)
+
+- Immediate mode: when something changed (`mark_dirty`, called by every setter of the
+  contract) or an animation runs, the window's view function runs from top to bottom and
+  records a `Scene` (what to draw) and the touch areas. There is no widget tree to keep in
+  step. Nothing changed means no frames.
+- Touch areas are searched from the top one down to the first opaque one. Anything that
+  covers other controls (the player sheet, dialogs, bars) must therefore call `ui.surface(..)`
+  over **all** of its area: a hole in it lets taps through to what is hidden below.
+- One frame uses one time (`ui.now()`, on Android the display refresh it is drawn for).
+  Animations are functions of that time, not steps of a timer.
+- Lists build only the rows in view; layouts of texts are cached between frames.
+- Only what changed is drawn: `damage` compares each scene with the last one, and the renderer
+  redraws those areas alone (`EGL_BUFFER_AGE`; a driver without it gets whole frames). A new
+  `Cmd` needs its case in `damage::same` and in `damage::bounds`, which may name too many pixels
+  but never too few: `frames_change_nothing_outside_their_damage` checks that on real screens.
+- `crates/app/UI_CONTRACT.md` describes how the screens and the core talk to each other.
+
 ## Threading on Android
 
-- The Java main thread is the UI thread. The Slint event loop is driven on it
+- The Java main thread is the UI thread. The interface is driven on it
   (Choreographer frame callbacks + a main-thread `Handler` for
   `invoke_from_event_loop`), so there is no separate native UI thread and
-  several activities (main app, lockscreen player) can each own a Slint window.
+  several activities (main app, lockscreen player) can each own a window.
 - Playback runs on its own Rust threads (decoder/sink thread) and outlives
   activities; it is owned by a process-global runtime started from
   `Auxio.onCreate` (the Application stub loads `libcoverture.so` in its static
   initializer). The service only keeps the process foregrounded and hosts the
   MediaSession / browser.
+- Battery: the engine fills the one-second `AudioTrack` buffer and sleeps until half of it was
+  played (`AudioSink::refill_after`), or until a command or the next song. Anything that must
+  reach it at once has to be a command: it does not poll. With no window visible, interface
+  timers stop.
 - JNI: cache the `JavaVM` globally; attach Rust threads only when they must call
   Java; keep global refs for long-lived objects.
 

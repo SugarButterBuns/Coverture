@@ -6,12 +6,11 @@
 
 use std::rc::Rc;
 
-use i_slint_core::lengths::PhysicalEdges;
 use jni::JNIEnv;
 use jni::objects::{JObject, JValue};
 use jni::sys::{jboolean, jint, jlong, jobject};
 
-use super::window::AndroidWindowAdapter;
+use super::window::{AndroidWindowAdapter, Edges};
 use super::{ime, input, platform};
 use crate::rt::{self, JResult, guard, handles::handle_of};
 
@@ -171,12 +170,12 @@ pub extern "system" fn Java_org_oxycblt_auxio_rust_NativeSurfaceView_onCheckIsTe
 }
 
 /// Reads `android.graphics.Insets` fields.
-fn insets_fields(env: &mut JNIEnv, insets: &JObject) -> JResult<PhysicalEdges> {
+fn insets_fields(env: &mut JNIEnv, insets: &JObject) -> JResult<Edges> {
     let f = |env: &mut JNIEnv, n: &str| env.get_field(insets, n, "I").and_then(|v| v.i());
-    Ok(PhysicalEdges::new(f(env, "top")?, f(env, "bottom")?, f(env, "left")?, f(env, "right")?))
+    Ok(Edges::new(f(env, "top")?, f(env, "bottom")?, f(env, "left")?, f(env, "right")?))
 }
 
-fn read_insets(env: &mut JNIEnv, view: &JObject, insets: &JObject) -> JResult<(PhysicalEdges, PhysicalEdges)> {
+fn read_insets(env: &mut JNIEnv, view: &JObject, insets: &JObject) -> JResult<(Edges, Edges)> {
     let sdk = rt::sdk_int();
     if sdk >= 30 {
         let ty = |env: &mut JNIEnv, m: &str| env.call_static_method("android/view/WindowInsets$Type", m, "()I", &[]).and_then(|v| v.i());
@@ -207,7 +206,7 @@ fn read_insets(env: &mut JNIEnv, view: &JObject, insets: &JObject) -> JResult<(P
             if height > 0 && system_bottom as f32 > height as f32 * 0.15 { (0, system_bottom) } else { (system_bottom, 0) }
         }
     };
-    let mut safe = PhysicalEdges::new(
+    let mut safe = Edges::new(
         g(env, "getSystemWindowInsetTop")?,
         bars_bottom,
         g(env, "getSystemWindowInsetLeft")?,
@@ -223,7 +222,7 @@ fn read_insets(env: &mut JNIEnv, view: &JObject, insets: &JObject) -> JResult<(P
             safe.right = safe.right.max(c(env, "getSafeInsetRight")?);
         }
     }
-    Ok((safe, PhysicalEdges::new(0, keyboard_bottom, 0, 0)))
+    Ok((safe, Edges::new(0, keyboard_bottom, 0, 0)))
 }
 
 /// `view.getRootWindowInsets().getStableInsetBottom()` (API 23+), or `None` while the view is

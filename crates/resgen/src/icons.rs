@@ -293,7 +293,7 @@ pub fn run(ctx: &Ctx) -> Result<Stats, String> {
         match root.tag_name().name() {
             "vector" => vectors.push((name.clone(), root)),
             "animation-list" => {
-                // The playing indicator: drawn as rectangles by `PlayingBars` (components/cover.slint).
+                // The playing indicator: drawn as rectangles by the app (`view/cover.rs`).
                 stats.notes.push(format!("{name}: skipped (animation-list, drawn by the UI itself)"));
             }
             "animated-vector" => {

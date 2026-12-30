@@ -1,4 +1,4 @@
-//! The Android platform layer of Coverture: JNI runtime, component lifecycle, a Slint platform
+//! The Android platform layer of Coverture: JNI runtime, component lifecycle, an interface platform
 //! backend and audio output — 100% Rust (framework classes via JNI, NDK C APIs via FFI).
 //!
 //! # Getting started
@@ -29,7 +29,7 @@
 //!   handles with permission / activity-result helpers.
 //! * [`callbacks`]: Java interfaces implemented by Rust closures (`JavaProxy`), broadcast
 //!   receivers, content observers, audio device callbacks, media session callbacks.
-//! * [`ui`]: the Slint platform: [`ui::set_content`] shows a Slint window in an activity.
+//! * [`ui`]: the interface platform: [`ui::set_content`] shows a window in an activity.
 //! * [`audio`]: `AudioTrack` sink, `MediaCodec` fallback decoder, audio focus, noisy/effects.
 //! * [`system`]: the whole system integration on top of the above (`Platform` implementation,
 //!   playback service, media session, notifications, Android Auto browser, widget, lockscreen
@@ -57,7 +57,6 @@ pub mod ui;
 pub use rt::main_thread;
 
 pub use jni;
-pub use slint;
 
 /// The `long` field holding the Rust handle in every generated helper class.
 pub(crate) const HANDLE_FIELD: &str = "nativeHandle";

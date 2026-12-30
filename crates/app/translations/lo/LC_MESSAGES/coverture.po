@@ -953,14 +953,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "ພຶດຕິກຳ"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "ທີມສີດຳ"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "ໃຊ້ທີມສີດຳສະນິດ"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "ເນື້ອຫາ"

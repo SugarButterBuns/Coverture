@@ -1,4 +1,4 @@
-//! resgen: converts the original Android resources into assets for the Rust/Slint app.
+//! resgen: converts the original Android resources into assets for the Rust app.
 //!
 //! ```text
 //! cargo run -p resgen -- <strings|icons|palettes|check|all> [--res <android res dir>] [--out <crates/app>]
@@ -56,26 +56,11 @@ pub fn po_escape(s: &str) -> String {
     out
 }
 
-/// Escape for a Slint string literal: `\\`, `\"`, `\n`; other control characters as `\u{..}`.
-pub fn slint_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            c if c.is_control() => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out
-}
-
 fn usage() -> ExitCode {
     eprintln!(
         "usage: cargo run -p resgen -- <strings|icons|palettes|check|all> [--res <android res dir>] [--out <crates/app dir>]\n\
          \n  strings   strings.xml -> translations/<lang>/LC_MESSAGES/coverture.po, translations/coverture.pot,\n\
-         \x20           ui/generated/strings.slint, src/generated/string_keys.rs\n\
+         \x20           src/generated/string_keys.rs\n\
          \x20 icons     drawable/*.xml vector drawables -> ui/icons/*.svg\n\
          \x20 palettes  colors_ui*.xml -> src/generated/palettes.rs\n\
          \x20 check     validate outputs (.po with rspolib, plural rules, SVGs rendered with resvg)\n\
@@ -137,9 +122,6 @@ fn run(ctx: &Ctx, cmd: &str) -> Result<(), String> {
         );
         for (l, n, p) in &s.per_lang {
             println!("  {l}: {n} strings, {p} plurals");
-        }
-        for r in &s.renames {
-            println!("  renamed Slint identifier: {r}");
         }
     }
     if all || cmd == "icons" {

@@ -13,7 +13,7 @@ use coverture_core::vm::menu::{MenuContext, MenuRes};
 use coverture_core::vm::{MenuViewModel, play_in_list_with};
 use musikr::Uid;
 use musikr::playlist::m3u::ExportConfig;
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use coverture_ui::{Model, ModelRc, SharedString, VecModel};
 
 use super::sync::{core_type, menu_action_from, type_index};
 use super::{Binding, Choice, SortTarget, dirty};
@@ -145,7 +145,7 @@ impl Binding {
     pub(crate) fn install(self: &Rc<Self>, ui: &AppWindow) {
         let b = self;
 
-        ui.on_system_dark_changed(on!(b, |this, dark| {
+        ui.window().on_system_dark_changed(on!(b, |this, dark| {
             let mut st = this.st.borrow_mut();
             if st.system_dark_override.is_none() {
                 st.theme.system_dark = dark;
@@ -353,11 +353,6 @@ impl Binding {
         ps.on_toggle_shuffle(on!(b, |this| this.vms.playback.toggle_shuffled()));
         ps.on_seek(on!(b, |this, ds| {
             this.vms.playback.seek_to(ds.max(0) as i64);
-            if let Some(ui) = this.ui.upgrade() {
-                this.sync_position(&ui);
-            }
-        }));
-        ps.on_position_tick(on!(b, |this| {
             if let Some(ui) = this.ui.upgrade() {
                 this.sync_position(&ui);
             }

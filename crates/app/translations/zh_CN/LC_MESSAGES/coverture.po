@@ -953,14 +953,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "行为"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "黑色主题"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "使用纯黑配色主题"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "内容"

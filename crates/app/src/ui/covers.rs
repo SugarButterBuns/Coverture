@@ -1,6 +1,6 @@
 //! Cover loading for the UI: covers are decoded by the core [`ImageService`] on background
 //! threads (newest request first, stale requests dropped while fast-scrolling) and turned into
-//! `slint::Image`s on the UI thread, with a byte-bounded cache. Rows ask for their cover in
+//! [`Image`]s, with a byte-bounded cache. Rows ask for their cover in
 //! `row_data` and are re-notified (`row_changed`) when it arrives; single images (headers, the
 //! playback panel) re-sync their screen through a [`Pending`] flag.
 
@@ -12,7 +12,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use coverture_core::image::{CoverRequest, ImageService, ImageStyle};
 use musikr::uid::Uuid;
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use coverture_ui::Image;
 
 use super::Pending;
 use super::rows::RowModel;
@@ -210,7 +210,7 @@ impl Covers {
             // a model, which must not be re-notified from there.
             let waiters = self.waiting.borrow_mut().remove(&k).unwrap_or_default();
             if !waiters.is_empty() {
-                slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                coverture_ui::Timer::single_shot(std::time::Duration::ZERO, move || {
                     for w in waiters {
                         w.notify();
                     }
@@ -239,15 +239,13 @@ impl Covers {
                             stack = jobs.cv.wait(stack).unwrap();
                         }
                     };
-                    let buffer = if job.generation == generation.load(Ordering::SeqCst) as u64 {
-                        service.load(&job.key.request, job.key.size, &job.style).map(|img| {
-                            SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&img.rgba, img.width, img.height)
-                        })
+                    let image = if job.generation == generation.load(Ordering::SeqCst) as u64 {
+                        service.load(&job.key.request, job.key.size, &job.style).map(|img| Image::from_rgba8(img.width, img.height, &img.rgba))
                     } else {
                         None
                     };
                     let (key, generation_) = (job.key, job.generation);
-                    let posted = slint::invoke_from_event_loop(move || covers().complete(key, generation_, buffer));
+                    let posted = coverture_ui::invoke_from_event_loop(move || covers().complete(key, generation_, image));
                     if posted.is_err() {
                         log::warn!("cover loaded but the UI event loop is gone");
                     }
@@ -260,12 +258,12 @@ impl Covers {
         }
     }
 
-    fn complete(&self, key: Key, generation: u64, buffer: Option<SharedPixelBuffer<Rgba8Pixel>>) {
+    fn complete(&self, key: Key, generation: u64, image: Option<Image>) {
         if generation != self.generation.load(Ordering::SeqCst) as u64 {
             return;
         }
-        let bytes = buffer.as_ref().map_or(0, |b| (b.width() * b.height() * 4) as usize);
-        let image = buffer.map(Image::from_rgba8).unwrap_or_default();
+        let image = image.unwrap_or_default();
+        let bytes = image.data().map_or(0, |d| d.pixels.len());
         let t = self.tick.get() + 1;
         self.tick.set(t);
         {

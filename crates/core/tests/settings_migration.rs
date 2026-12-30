@@ -44,6 +44,8 @@ fn imports_and_migrates_shared_preferences() {
     let s = AppSettings::open(&files, Some(&data), PACKAGE, Some(30)).unwrap();
     assert_eq!(s.theme(), 2);
     assert!(s.black_theme());
+    // The switch of older versions is an entry of the theme list now.
+    assert_eq!(s.theme_choice(), 3);
     // Old accent key moved (kept below Android 12).
     assert_eq!(s.accent().0, 3);
     assert!(!s.prefs().contains("auxio_accent"));
@@ -77,6 +79,8 @@ fn imports_and_migrates_shared_preferences() {
     );
 
     // The import happens once: later changes to the XML are ignored, our file wins.
+    s.set_theme_choice(2);
+    assert!(s.theme_choice() == 2 && !s.black_theme());
     s.set_theme(1);
     drop(s);
     std::fs::write(

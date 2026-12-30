@@ -1,61 +1,22 @@
 //! Binding tests: the real core (`DesktopPlatform`, silent real-time sink) over the generated
-//! test library, driven through the UI contract callbacks on a headless Slint platform.
-//!
-//! Slint platforms are per thread and the generated UI needs a deep stack in debug builds, so
-//! everything runs in one test on a dedicated thread.
+//! test library, driven through the UI contract callbacks on a headless platform.
 
-use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use coverture_core::desktop::DesktopPlatform;
 use coverture_core::runtime::AppRuntime;
 use playback::NullSink;
-use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-use slint::platform::{Platform, WindowAdapter};
-use slint::{ComponentHandle, Model, ModelRc};
+use coverture_ui::{Model, ModelRc};
 
 use super::{MainUi, UiOptions};
+use crate::headless::Headless;
 use crate::shell::{ShellPlatform, set_music_folder};
 use crate::*;
 
-type Queue = Arc<Mutex<Vec<Box<dyn FnOnce() + Send>>>>;
-
-struct Headless {
-    start: Instant,
-    queue: Queue,
-    window: Rc<RefCell<Option<Rc<MinimalSoftwareWindow>>>>,
-}
-
-struct Proxy(Queue);
-
-impl slint::platform::EventLoopProxy for Proxy {
-    fn quit_event_loop(&self) -> Result<(), slint::EventLoopError> {
-        Ok(())
-    }
-    fn invoke_from_event_loop(&self, event: Box<dyn FnOnce() + Send>) -> Result<(), slint::EventLoopError> {
-        self.0.lock().unwrap().push(event);
-        Ok(())
-    }
-}
-
-impl Platform for Headless {
-    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-        let w = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-        *self.window.borrow_mut() = Some(w.clone());
-        Ok(w)
-    }
-    fn new_event_loop_proxy(&self) -> Option<Box<dyn slint::platform::EventLoopProxy>> {
-        Some(Box::new(Proxy(self.queue.clone())))
-    }
-    fn duration_since_start(&self) -> Duration {
-        self.start.elapsed()
-    }
-}
-
 struct Env {
-    queue: Queue,
+    platform: Rc<Headless>,
     rt: AppRuntime,
     ui: MainUi,
     songs: usize,
@@ -63,16 +24,7 @@ struct Env {
 
 impl Env {
     fn pump(&self) {
-        loop {
-            let jobs: Vec<_> = std::mem::take(&mut *self.queue.lock().unwrap());
-            if jobs.is_empty() {
-                break;
-            }
-            for j in jobs {
-                j();
-            }
-        }
-        slint::platform::update_timers_and_animations();
+        self.platform.pump();
     }
 
     fn wait(&self, what: &str, mut cond: impl FnMut() -> bool) {
@@ -101,21 +53,18 @@ fn find(m: &ModelRc<ListRow>, title: &str) -> ListRow {
 }
 
 fn setup() -> Env {
-    let queue: Queue = Arc::default();
-    let window = Rc::new(RefCell::new(None));
-    slint::platform::set_platform(Box::new(Headless { start: Instant::now(), queue: queue.clone(), window })).unwrap();
+    let platform = Headless::install(false);
     let root = std::env::temp_dir().join(format!("coverture-app-tests-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (music, data) = (root.join("music"), root.join("data"));
     std::fs::create_dir_all(&data).unwrap();
     let songs = crate::testlib::write(&music).unwrap();
     let desktop = DesktopPlatform::new(&data).with_sink(|| Box::new(NullSink::realtime(1.0, Duration::from_millis(20))));
-    let platform = Arc::new(ShellPlatform::new(desktop, "en"));
-    let rt = AppRuntime::new(platform).unwrap();
+    let rt = AppRuntime::new(Arc::new(ShellPlatform::new(desktop, "en"))).unwrap();
     set_music_folder(&rt, &music);
     let ui = MainUi::with_options(&rt, UiOptions { locale: Some("en".into()), ..Default::default() }).unwrap();
     rt.start();
-    Env { queue, rt, ui, songs }
+    Env { platform, rt, ui, songs }
 }
 
 fn scenario() {
@@ -251,9 +200,17 @@ fn scenario() {
     // A full rescan replaces the cached covers: the old ones must not stay next to the new.
     let show_covers = || {
         rows(&hs.get_songs());
-        env.wait("covers", || env.ui.covers_idle());
-        env.pump();
-        super::covers::covers().cached()
+        // The big cover is asked for again only after the change was handled, so loading can be
+        // idle for a moment before it: wait until it stays that way.
+        let mut last = (0, Instant::now());
+        env.wait("covers", || {
+            let count = super::covers::covers().cached();
+            if count != last.0 || !env.ui.covers_idle() {
+                last = (count, Instant::now());
+            }
+            last.1.elapsed() > Duration::from_millis(150)
+        });
+        last.0
     };
     let counts: Vec<usize> = (0..3)
         .map(|_| {
@@ -300,6 +257,12 @@ fn scenario() {
     let set = w.global::<SettingsState>();
     set.invoke_int_changed("KEY_THEME2".into(), 2);
     env.wait("dark theme", || env.rt.settings().theme() == 2);
+    set.invoke_int_changed("KEY_THEME2".into(), 3);
+    env.wait("OLED theme", || set.get_theme() == 3);
+    assert!(env.rt.settings().theme() == 2 && env.rt.settings().black_theme());
+    set.invoke_int_changed("KEY_THEME2".into(), 2);
+    env.wait("no longer OLED", || set.get_theme() == 2);
+    assert!(!env.rt.settings().black_theme());
     let en = rows(&hs.get_genres()).iter().map(|r| r.subtitle.to_string()).collect::<Vec<_>>().join("|");
     env.ui.set_locale("de");
     env.pump();
@@ -312,5 +275,5 @@ fn scenario() {
 
 #[test]
 fn binding_scenario() {
-    std::thread::Builder::new().stack_size(256 << 20).spawn(scenario).unwrap().join().unwrap();
+    scenario();
 }

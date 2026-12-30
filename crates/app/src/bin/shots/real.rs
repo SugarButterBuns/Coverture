@@ -2,8 +2,6 @@
 //! Every step goes through the UI contract callbacks (what a tap would invoke), so these
 //! screenshots exercise `coverture::ui` end to end.
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -13,9 +11,7 @@ use coverture::*;
 use coverture_core::desktop::DesktopPlatform;
 use coverture_core::runtime::AppRuntime;
 use playback::NullSink;
-use slint::platform::WindowEvent;
-use slint::platform::software_renderer::MinimalSoftwareWindow;
-use slint::{ComponentHandle, Model, PhysicalSize};
+use coverture_ui::{Model, ModelRc, PhysicalSize, Window};
 
 use super::mock::Shooter;
 
@@ -44,19 +40,16 @@ fn settle(sh: &Shooter, ui: &MainUi) {
     ui.flush();
 }
 
-fn prerender(win: &MinimalSoftwareWindow, size: PhysicalSize) {
+fn prerender(win: &Window) {
     win.request_redraw();
-    let mut buf = vec![slint::Rgb8Pixel::new(0, 0, 0); (size.width * size.height) as usize];
-    win.draw_if_needed(|r| {
-        r.render(&mut buf, size.width as usize);
-    });
+    win.build();
 }
 
-fn find_row(rows: &slint::ModelRc<ListRow>, title: &str) -> Option<ListRow> {
+fn find_row(rows: &ModelRc<ListRow>, title: &str) -> Option<ListRow> {
     (0..rows.row_count()).filter_map(|i| rows.row_data(i)).find(|r| r.title == title)
 }
 
-pub(crate) fn run(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWindow>>>>) {
+pub(crate) fn run(sh: &Shooter) {
     let root = std::env::temp_dir().join("coverture-shots-real");
     let _ = std::fs::remove_dir_all(&root);
     let (music, data) = (root.join("music"), root.join("data"));
@@ -72,9 +65,9 @@ pub(crate) fn run(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWin
 
     let ui = MainUi::with_options(&rt, UiOptions { locale: Some("en".into()), ..Default::default() }).unwrap();
     let w = ui.window();
-    let win = window.borrow().clone().unwrap();
+    let win = w.window();
     let size = PhysicalSize::new((W * SCALE).round() as u32, (H * SCALE).round() as u32);
-    win.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: SCALE });
+    win.set_scale_factor(SCALE);
     w.window().set_size(size);
     w.show().unwrap();
     w.global::<Theme>().set_reduce_motion(true);
@@ -83,9 +76,9 @@ pub(crate) fn run(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWin
         // Rows (and their cover requests) are built when the list renders: draw once, let
         // the covers arrive, then take the picture.
         settle(sh, &ui);
-        prerender(&win, size);
+        prerender(win);
         settle(sh, &ui);
-        sh.shoot(&win, size, &format!("real_{name}"));
+        sh.shoot(win, &format!("real_{name}"));
     };
     // What the UI does on a scrim tap / cancel: hide the dialog, then report it.
     let dismiss = || {
@@ -269,8 +262,8 @@ pub(crate) fn run(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWin
 
     // ---- Lockscreen
     let lock = LockscreenUi::new(&rt).unwrap();
-    let lwin = window.borrow().clone().unwrap();
-    lwin.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: SCALE });
+    let lwin = lock.window().window();
+    lwin.set_scale_factor(SCALE);
     lock.window().window().set_size(size);
     lock.window().show().unwrap();
     lock.window().global::<Theme>().set_reduce_motion(true);
@@ -283,7 +276,7 @@ pub(crate) fn run(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWin
     sh.advance(200);
     settle(sh, &ui);
     lock.flush();
-    sh.shoot(&lwin, size, "real_80_lockscreen");
+    sh.shoot(lwin, "real_80_lockscreen");
     lock.window().hide().unwrap();
 
     rt.shutdown();

@@ -177,7 +177,7 @@ pub fn arg_set(toks: &[Tok]) -> BTreeSet<usize> {
     toks.iter().filter_map(|t| if let Tok::Arg(i) = t { Some(*i) } else { None }).collect()
 }
 
-/// Render tokens as a Slint `@tr` format string (`{0}`, `{n}`, braces doubled).
+/// Render tokens as a format string (`{0}`, `{n}`, braces doubled).
 /// With `plural`, argument 0 is the plural count and becomes `{n}`.
 pub fn to_tr_format(toks: &[Tok], plural: bool) -> String {
     let mut out = String::new();

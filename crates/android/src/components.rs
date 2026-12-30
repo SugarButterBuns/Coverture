@@ -22,7 +22,7 @@
 //! [`ProviderHooks`] (binder threads too).
 //!
 //! Before any hook runs, the runtime records the application context
-//! ([`crate::rt::app_context`]) and, on the main thread, installs the Slint platform.
+//! ([`crate::rt::app_context`]) and, on the main thread, installs the interface platform.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -59,20 +59,20 @@ pub enum ActivityKind {
 }
 
 /// One activity's lifecycle. One instance per Java activity object (created by the factory in
-/// `Components::activity` during `onCreate`); main thread only, so it may hold `Rc`s and Slint
+/// `Components::activity` during `onCreate`); main thread only, so it may hold `Rc`s and UI
 /// components. Use interior mutability: hooks can be re-entered (e.g. a hook that calls into
 /// the framework, which synchronously calls another hook).
 #[allow(unused_variables)]
 pub trait ActivityHooks {
     /// `onCreate(savedInstanceState)` (`saved_state` may be null). Typically creates/reuses a
-    /// Slint component and calls [`crate::ui::set_content`].
+    /// window and calls [`crate::ui::set_content`].
     fn on_create(&self, env: &mut JNIEnv, activity: &Activity, saved_state: &JObject) {}
     fn on_start(&self, env: &mut JNIEnv, activity: &Activity) {}
     fn on_resume(&self, env: &mut JNIEnv, activity: &Activity) {}
     fn on_pause(&self, env: &mut JNIEnv, activity: &Activity) {}
     fn on_stop(&self, env: &mut JNIEnv, activity: &Activity) {}
     /// `onDestroy`. [`Activity::is_changing_configurations`] tells a rotation/theme change
-    /// (a new instance follows immediately) from a real finish. The hosted Slint window is
+    /// (a new instance follows immediately) from a real finish. The hosted window is
     /// detached automatically afterwards.
     fn on_destroy(&self, env: &mut JNIEnv, activity: &Activity) {}
     /// `onNewIntent(intent)` (singleTask relaunch).
@@ -635,7 +635,6 @@ macro_rules! paste_natives {
             extern "system" fn on_window_focus_changed<'l>(mut env: JNIEnv<'l>, this: JObject<'l>, focus: jboolean) {
                 guard(&mut env, "Activity.onWindowFocusChanged", (), |env| {
                     with_activity(env, &this, "onWindowFocusChanged", |env, a, h| {
-                        crate::ui::window_focus_changed(a, focus != 0);
                         if let Some(h) = h {
                             h.on_window_focus_changed(env, a, focus != 0)
                         }

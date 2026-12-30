@@ -903,14 +903,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Viselkedés"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Fekete téma"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Tiszta fekete sötét téma használata"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Tartalom"

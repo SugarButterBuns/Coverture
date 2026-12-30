@@ -957,14 +957,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Framferd"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Svart drakt"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Nøyt ei heilsvart mørk drakt"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Innhald"

@@ -413,14 +413,6 @@ msgctxt "set_audio"
 msgid "Audio"
 msgstr "Ήχος"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Μάυρο θέμα"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Χρησιμοποίηση ενός καθαρά μαύρο σκοτεινό θέμα"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Περιεχομένο"

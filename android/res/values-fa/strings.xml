@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-    Strings the system shows outside the Slint UI (widget picker, Tasker, widgets, notifications,
+    Strings the system shows outside the app's own UI (widget picker, Tasker, widgets, notifications,
     launcher shortcut, Android Auto), copied verbatim from the original app's values-fa/strings.xml.
     Also read by the default system localizer (crates/android/src/system/res.rs).
     -->

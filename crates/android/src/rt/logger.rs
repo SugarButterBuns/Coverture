@@ -43,9 +43,9 @@ pub(crate) fn write(prio: c_int, tag: &str, text: &str) {
 
 impl Log for Logcat {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        // Slint, femtovg, symphonia and jni (thread attach) are chatty at debug level.
+        // femtovg, symphonia and jni (thread attach) are chatty at debug level.
         let t = metadata.target();
-        if t.starts_with("femtovg") || t.starts_with("i_slint") || t.starts_with("symphonia") || t == "jni" || t.starts_with("jni::") {
+        if t.starts_with("femtovg") || t.starts_with("symphonia") || t == "jni" || t.starts_with("jni::") {
             return metadata.level() <= Level::Info;
         }
         true

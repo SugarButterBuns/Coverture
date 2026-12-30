@@ -14,7 +14,7 @@
 //! # Using it from the app crate
 //!
 //! The app crate calls [`start`] from its [`crate::android_main!`] init function (instead of
-//! `components::set_components`) and implements [`UiHost`] to put its Slint windows into the
+//! `components::set_components`) and implements [`UiHost`] to put its windows into the
 //! activities:
 //!
 //! ```ignore
@@ -77,7 +77,7 @@ use jni::JNIEnv;
 
 use crate::components::{Activity, ActivityHooks};
 
-pub use bitmap::{backdrop_image, slint_image};
+pub use bitmap::{backdrop_image, ui_image};
 pub use coverture_core::image::CoverImage;
 pub use lockscreen::{Lockscreen, LockscreenArt};
 pub use platform::AndroidPlatform;

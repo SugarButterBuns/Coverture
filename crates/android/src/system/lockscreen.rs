@@ -157,11 +157,11 @@ pub struct LockscreenArt {
 }
 
 impl LockscreenArt {
-    pub fn cover_image(&self) -> slint::Image {
-        bitmap::slint_image(&self.cover)
+    pub fn cover_image(&self) -> coverture_ui::Image {
+        bitmap::ui_image(&self.cover)
     }
-    pub fn backdrop_image(&self) -> slint::Image {
-        bitmap::slint_image(&self.backdrop)
+    pub fn backdrop_image(&self) -> coverture_ui::Image {
+        bitmap::ui_image(&self.backdrop)
     }
 }
 

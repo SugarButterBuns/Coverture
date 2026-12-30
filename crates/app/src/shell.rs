@@ -173,7 +173,7 @@ pub fn set_music_folder(rt: &AppRuntime, folder: &Path) {
 /// `coverture-desktop` on the real core: `coverture-desktop [MUSIC_DIR] [--data DIR]
 /// [--locale TAG] [--dark|--light]`. Without a music folder, the saved locations (or `~/Music`).
 pub fn run_real() -> Result<(), Box<dyn std::error::Error>> {
-    use slint::ComponentHandle;
+    use crate::ComponentHandle;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let value = |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
     let music = args

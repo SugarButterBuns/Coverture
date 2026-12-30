@@ -9,7 +9,7 @@ use coverture_core::vm::playback::{OpenPanel, PickerKind, PlaybackDecision};
 use coverture_core::vm::{DetailPickerViewModel, PlaybackPickerViewModel, Show};
 use musikr::Uid;
 use playback::{ActionMode, RepeatMode as CoreRepeat};
-use slint::{ComponentHandle, Global, Image, ModelRc, SharedString, VecModel};
+use coverture_ui::{Icon, Image, ModelRc, SharedString, VecModel};
 
 use super::covers::{self, Waiter};
 use super::rows::Spec;
@@ -57,11 +57,7 @@ pub(crate) fn detail_type(k: DetailKind) -> MusicType {
 
 /// Fill a window's `PlaybackState` from the playback view model (shared by the main and the
 /// lockscreen windows).
-pub(crate) fn fill_playback<C>(c: &C, vm: &coverture_core::vm::PlaybackViewModel, waiter: impl Fn() -> Waiter)
-where
-    C: ComponentHandle,
-    for<'a> PlaybackState<'a>: Global<'a, C>,
-{
+pub(crate) fn fill_playback<C: ComponentHandle>(c: &C, vm: &coverture_core::vm::PlaybackViewModel, waiter: impl Fn() -> Waiter) {
     let ps = c.global::<PlaybackState>();
     let now = vm.now_playing();
     ps.set_has_song(now.is_some());
@@ -101,10 +97,10 @@ where
     ps.set_has_next(next.is_some());
     ps.set_prev_cover(prev.unwrap_or_default());
     ps.set_next_cover(next.unwrap_or_default());
-    fill_position(&ps, vm);
+    fill_position(ps, vm);
 }
 
-pub(crate) fn fill_position(ps: &PlaybackState<'_>, vm: &coverture_core::vm::PlaybackViewModel) {
+pub(crate) fn fill_position(ps: &PlaybackState, vm: &coverture_core::vm::PlaybackViewModel) {
     let pos = vm.position_ds();
     let (elapsed, duration) = vm.position_text();
     ps.set_position_ds(pos as i32);
@@ -193,7 +189,6 @@ impl Binding {
                         PrefKind::Switch { .. } => {
                             let v = self.settings.bool_value(p);
                             match p.key {
-                                "KEY_BLACK_THEME" => ss.set_black_theme(v),
                                 "auxio_round_covers" => ss.set_round_mode(v),
                                 "coverture_lockscreen_player" => ss.set_lockscreen_player(v),
                                 "KEY_KEEP_SHUFFLE" => ss.set_keep_shuffle(v),
@@ -490,12 +485,11 @@ impl Binding {
             cover,
             ..Default::default()
         });
-        let icons = ui.global::<Icons>();
         let items: Vec<MenuItem> = vm
             .entries
             .iter()
             .map(|e| {
-                let (action, icon) = menu_action_info(e.action, &icons);
+                let (action, icon) = menu_action_info(e.action);
                 MenuItem { action: action.into(), label_key: tr(&e.title), icon, enabled: e.enabled }
             })
             .collect();
@@ -762,7 +756,7 @@ impl Binding {
 
     pub(crate) fn sync_position(&self, ui: &AppWindow) {
         let ps = ui.global::<PlaybackState>();
-        fill_position(&ps, &self.vms.playback);
+        fill_position(ps, &self.vms.playback);
     }
 
     // --- queue ---
@@ -835,22 +829,23 @@ impl Binding {
 }
 
 /// Menu action ids of the UI contract and their icons.
-pub(crate) fn menu_action_info(a: coverture_core::vm::menu::MenuAction, icons: &Icons<'_>) -> (&'static str, Image) {
+pub(crate) fn menu_action_info(a: coverture_core::vm::menu::MenuAction) -> (&'static str, &'static Icon) {
+    use crate::view::icons;
     use coverture_core::vm::menu::MenuAction::*;
     match a {
-        Play => ("play", icons.get_play_24()),
-        Shuffle => ("shuffle", icons.get_shuffle_off_24()),
-        Detail => ("detail", icons.get_details_24()),
-        PlayNext => ("play_next", icons.get_play_next_24()),
-        QueueAdd => ("queue_add", icons.get_queue_add_24()),
-        PlaylistAdd => ("playlist_add", icons.get_playlist_add_24()),
-        ArtistDetails => ("artist_details", icons.get_artist_24()),
-        AlbumDetails => ("album_details", icons.get_album_24()),
-        Share => ("share", icons.get_share_24()),
-        Rename => ("rename", icons.get_edit_24()),
-        Import => ("import", icons.get_import_24()),
-        Export => ("export", icons.get_save_24()),
-        Delete => ("delete", icons.get_delete_24()),
+        Play => ("play", &icons::PLAY_24),
+        Shuffle => ("shuffle", &icons::SHUFFLE_OFF_24),
+        Detail => ("detail", &icons::DETAILS_24),
+        PlayNext => ("play_next", &icons::PLAY_NEXT_24),
+        QueueAdd => ("queue_add", &icons::QUEUE_ADD_24),
+        PlaylistAdd => ("playlist_add", &icons::PLAYLIST_ADD_24),
+        ArtistDetails => ("artist_details", &icons::ARTIST_24),
+        AlbumDetails => ("album_details", &icons::ALBUM_24),
+        Share => ("share", &icons::SHARE_24),
+        Rename => ("rename", &icons::EDIT_24),
+        Import => ("import", &icons::IMPORT_24),
+        Export => ("export", &icons::SAVE_24),
+        Delete => ("delete", &icons::DELETE_24),
     }
 }
 

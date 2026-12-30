@@ -293,14 +293,6 @@ msgctxt "set_audio"
 msgid "Audio"
 msgstr "Tunog"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Temang Itim"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Gumamit ng purong-itim na temang madilim"
-
 msgctxt "set_display"
 msgid "Display"
 msgstr "Tanghal"

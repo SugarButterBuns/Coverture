@@ -961,14 +961,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Elgsena"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Juodoji tema"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Naudoti grynai juodą tamsią temą."
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Turinys"

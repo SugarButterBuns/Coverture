@@ -8,7 +8,7 @@ pub mod library;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use slint::{ComponentHandle, Image, Model, ModelNotify, ModelRc, ModelTracker, SharedString, Timer, TimerMode, VecModel};
+use coverture_ui::{Icon, Image, Model, ModelNotify, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::support::{self, ThemeConfig, ThemeMode};
 use crate::*;
@@ -58,6 +58,25 @@ pub enum RowSpec {
     EditHeader(&'static str),
     Disc(u32, String),
     Divider,
+}
+
+impl RowSpec {
+    fn kind(&self) -> RowKind {
+        match self {
+            RowSpec::Item(Item::Song(_)) => RowKind::Song,
+            RowSpec::Item(Item::Album(_)) => RowKind::Album,
+            RowSpec::Item(Item::Artist(_)) => RowKind::Artist,
+            RowSpec::Item(Item::Genre(_)) => RowKind::Genre,
+            RowSpec::Item(Item::Playlist(_)) => RowKind::Playlist,
+            RowSpec::AlbumSong(_) => RowKind::AlbumSong,
+            RowSpec::EditableSong(_) => RowKind::EditableSong,
+            RowSpec::Header(_) => RowKind::Header,
+            RowSpec::SortHeader(_) => RowKind::SortHeader,
+            RowSpec::EditHeader(_) => RowKind::EditHeader,
+            RowSpec::Disc(..) => RowKind::DiscHeader,
+            RowSpec::Divider => RowKind::Divider,
+        }
+    }
 }
 
 /// Shared read-only data + the bits of state rows depend on.
@@ -198,7 +217,7 @@ pub struct LazyRows {
 
 impl LazyRows {
     pub fn new(ctx: Rc<Ctx>) -> Rc<Self> {
-        Rc::new(Self { specs: RefCell::default(), tagged: Cell::new(false), notify: ModelNotify::default(), ctx })
+        Rc::new(Self { specs: RefCell::default(), tagged: Cell::new(false), notify: ModelNotify, ctx })
     }
     pub fn set(&self, specs: Vec<RowSpec>) {
         *self.specs.borrow_mut() = specs;
@@ -231,8 +250,8 @@ impl Model for LazyRows {
         }
         Some(r)
     }
-    fn model_tracker(&self) -> &dyn ModelTracker {
-        &self.notify
+    fn class(&self, row: usize) -> Option<u32> {
+        self.specs.borrow().get(row).map(|s| s.kind() as u32)
     }
 }
 
@@ -314,7 +333,7 @@ struct State {
 
 /// The mock application controller.
 pub struct MockApp {
-    pub ui: slint::Weak<AppWindow>,
+    pub ui: crate::handle::Weak<AppWindow>,
     pub ctx: Rc<Ctx>,
     pub home: [Rc<LazyRows>; 5],
     pub detail: Rc<LazyRows>,
@@ -441,10 +460,9 @@ impl MockApp {
         let st = self.state.borrow();
         support::apply_theme(&ui, &st.theme);
         let s = ui.global::<SettingsState>();
-        s.set_theme(st.theme.mode.ui_index());
+        s.set_theme(st.theme.choice());
         s.set_accent(st.theme.accent as i32);
         s.set_accents(ModelRc::new(VecModel::from(support::accent_choices(&st.theme))));
-        s.set_black_theme(st.theme.black);
         s.set_round_mode(st.theme.round);
         s.set_tabs(ModelRc::new(VecModel::from(st.tabs.clone())));
         let locs = |v: &Vec<String>| ModelRc::new(VecModel::from(v.iter().map(|p| LocationRow { path: p.into() }).collect::<Vec<_>>()));
@@ -1390,25 +1408,24 @@ impl MockApp {
     // Menus
 
     fn menu_items(&self, keys: &[(&str, &str)]) -> Vec<MenuItem> {
-        let ui = self.ui();
-        let icons = ui.global::<Icons>();
+        use crate::view::icons;
         keys.iter()
             .map(|(action, label)| {
                 let icon = match *action {
-                    "play" => icons.get_play_24(),
-                    "shuffle" => icons.get_shuffle_off_24(),
-                    "detail" => icons.get_details_24(),
-                    "play_next" => icons.get_play_next_24(),
-                    "queue_add" => icons.get_queue_add_24(),
-                    "playlist_add" => icons.get_playlist_add_24(),
-                    "artist_details" => icons.get_artist_24(),
-                    "album_details" => icons.get_album_24(),
-                    "share" => icons.get_share_24(),
-                    "rename" => icons.get_edit_24(),
-                    "import" => icons.get_import_24(),
-                    "export" => icons.get_save_24(),
-                    "delete" => icons.get_delete_24(),
-                    _ => Image::default(),
+                    "play" => &icons::PLAY_24,
+                    "shuffle" => &icons::SHUFFLE_OFF_24,
+                    "detail" => &icons::DETAILS_24,
+                    "play_next" => &icons::PLAY_NEXT_24,
+                    "queue_add" => &icons::QUEUE_ADD_24,
+                    "playlist_add" => &icons::PLAYLIST_ADD_24,
+                    "artist_details" => &icons::ARTIST_24,
+                    "album_details" => &icons::ALBUM_24,
+                    "share" => &icons::SHARE_24,
+                    "rename" => &icons::EDIT_24,
+                    "import" => &icons::IMPORT_24,
+                    "export" => &icons::SAVE_24,
+                    "delete" => &icons::DELETE_24,
+                    _ => <&Icon>::default(),
                 };
                 MenuItem { action: (*action).into(), label_key: (*label).into(), icon, enabled: true }
             })
@@ -1722,10 +1739,10 @@ impl MockApp {
         sb.on_action(|| {});
     }
 
-    /// Shows a snackbar with a string resource (resolved through the Str global).
+    /// Shows a snackbar with a string resource in the current language.
     pub fn snackbar(&self, key: &str) {
         let ui = self.ui();
-        let text = ui.global::<StrKey>().invoke_get(key.into());
+        let text = crate::i18n::tr(key);
         let sb = ui.global::<Snackbar>();
         sb.set_message(text);
         sb.set_serial(sb.get_serial() + 1);
@@ -1740,7 +1757,7 @@ impl MockApp {
         let a = self.clone();
         s.on_int_changed(move |key, v| {
             match key.as_str() {
-                "KEY_THEME2" => a.set_theme(|t| t.mode = ThemeMode::from_ui_index(v)),
+                "KEY_THEME2" => a.set_theme(|t| t.set_choice(v)),
                 "auxio_accent2" => a.set_theme(|t| t.accent = v.max(0) as usize),
                 "auxio_bar_action" => a.ui().global::<PlaybackState>().set_bar_action(match v {
                     1 => BarAction::Repeat,
@@ -1751,10 +1768,10 @@ impl MockApp {
             }
         });
         let a = self.clone();
-        s.on_bool_changed(move |key, v| match key.as_str() {
-            "KEY_BLACK_THEME" => a.set_theme(|t| t.black = v),
-            "auxio_round_covers" => a.set_theme(|t| t.round = v),
-            _ => {}
+        s.on_bool_changed(move |key, v| {
+            if key.as_str() == "auxio_round_covers" {
+                a.set_theme(|t| t.round = v);
+            }
         });
         s.on_float_changed(|_, _| {});
         let a = self.clone();

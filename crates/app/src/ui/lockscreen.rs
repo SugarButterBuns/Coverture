@@ -9,13 +9,14 @@ use coverture_core::runtime::AppRuntime;
 use coverture_core::util::Subscription;
 use coverture_core::vm::PlaybackViewModel;
 use musikr::Uid;
-use slint::{ComponentHandle, Image, Timer};
+use coverture_ui::{Image, Timer};
 
 use super::covers::{self, Waiter};
 use super::sync::{fill_playback, fill_position};
 use super::{Flush, Pending, SystemTheme, dirty, next_id, register, unregister};
 use crate::support::{self, ThemeConfig, ThemeMode};
-use crate::{Anim, LockscreenState, LockscreenWindow, PlaybackState};
+use crate::handle::Weak as UiWeak;
+use crate::{ComponentHandle, LockscreenState, LockscreenWindow, PlaybackState};
 
 type Clock = Box<dyn Fn() -> (String, String)>;
 
@@ -23,7 +24,7 @@ struct Inner {
     id: u64,
     rt: AppRuntime,
     playback: PlaybackViewModel,
-    ui: slint::Weak<LockscreenWindow>,
+    ui: UiWeak<LockscreenWindow>,
     pending: Arc<Pending>,
     _subs: Vec<Subscription>,
     /// Host-prepared (cover, backdrop) and the song it was made for.
@@ -85,7 +86,7 @@ impl Inner {
 
     fn tick(&self, ui: &LockscreenWindow) {
         self.tick_clock(ui);
-        fill_position(&ui.global::<PlaybackState>(), &self.playback);
+        fill_position(ui.global::<PlaybackState>(), &self.playback);
     }
 
     fn tick_clock(&self, ui: &LockscreenWindow) {
@@ -121,7 +122,7 @@ fn utc_clock() -> (String, String) {
 
 impl LockscreenUi {
     /// Bind a new lockscreen window to `runtime`.
-    pub fn new(runtime: &AppRuntime) -> Result<LockscreenUi, slint::PlatformError> {
+    pub fn new(runtime: &AppRuntime) -> Result<LockscreenUi, coverture_ui::PlatformError> {
         let window = LockscreenWindow::new()?;
         let id = next_id();
         let pending = Pending::new(id);
@@ -160,14 +161,6 @@ impl LockscreenUi {
         });
         ps.on_format_ds(|ds| coverture_core::format::duration_ds(ds as i64, true).into());
         let w = Rc::downgrade(&inner);
-        ps.on_position_tick(move || {
-            if let Some(i) = w.upgrade()
-                && let Some(ui) = i.ui.upgrade()
-            {
-                fill_position(&ui.global::<PlaybackState>(), &i.playback);
-            }
-        });
-        let w = Rc::downgrade(&inner);
         window.global::<LockscreenState>().on_unlock(move || {
             if let Some(i) = w.upgrade()
                 && let Some(f) = i.on_unlock.borrow().as_ref()
@@ -175,16 +168,13 @@ impl LockscreenUi {
                 f();
             }
         });
-        // The clock, and the position while the animation clock is stopped (reduced motion,
-        // paused): while it runs, it updates the position itself (`position-tick`).
+        // The clock and the position.
         let w = Rc::downgrade(&inner);
-        let last_tick = std::cell::Cell::new(-1);
-        inner.ticker.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(500), move || {
+        inner.ticker.start(coverture_ui::TimerMode::Repeated, std::time::Duration::from_millis(500), move || {
             if let Some(i) = w.upgrade()
                 && let Some(ui) = i.ui.upgrade()
             {
-                let tick = ui.global::<Anim>().get_tick();
-                if last_tick.replace(tick) == tick { i.tick(&ui) } else { i.tick_clock(&ui) }
+                i.tick(&ui);
             }
         });
         let ui = LockscreenUi { window, inner };
@@ -235,7 +225,7 @@ impl LockscreenUi {
             self.inner.tick(&self.window);
             self.inner.ticker.restart();
         } else {
-            self.inner.ticker.stop();
+            self.inner.ticker.pause();
         }
     }
 

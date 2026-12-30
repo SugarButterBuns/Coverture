@@ -949,14 +949,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Davranış"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Qaranlıq tema"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Saf-qaranlıq temadan istifadə et"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Məzmun"

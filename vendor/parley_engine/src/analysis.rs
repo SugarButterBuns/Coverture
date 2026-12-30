@@ -109,7 +109,7 @@ impl AnalysisDataSources {
     fn word_segmenter(&self) -> WordSegmenterBorrowed<'static> {
         // COVERTURE PATCH: never the dictionary word segmenter. Its Chinese/Japanese dictionary
         // is 2 MB of the app's library, and word boundaries only drive parley's `editing`
-        // module (word-wise cursor moves and selection), which Slint does not use. Line
+        // module (word-wise cursor moves and selection in text fields). Line
         // breaking (`line_segmenter_impl`) still uses the Thai/Lao/Khmer/Burmese dictionary.
         const { WordSegmenter::new_for_non_complex_scripts(WordBreakInvariantOptions::default()) }
     }

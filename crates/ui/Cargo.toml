@@ -1,0 +1,32 @@
+[package]
+name = "coverture-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Coverture's own interface layer: scene building, text, input and two renderers, all in Rust"
+
+# Dependency rule (ARCHITECTURE.md): nothing here compiles C, C++ or Java.
+[features]
+default = []
+# The software renderer (headless screenshots, tests, the desktop window).
+software = ["dep:swash", "dep:tiny-skia"]
+# The OpenGL renderer (Android).
+opengl = ["dep:femtovg", "dep:tiny-skia", "dep:imgref", "dep:rgb"]
+# A desktop window (winit + softbuffer) drawn by the software renderer.
+desktop = ["software", "dep:winit", "dep:softbuffer", "dep:arboard"]
+
+[dependencies]
+log = "0.4"
+# Text shaping, bidi, line breaking and system font fallback. `complex-scripts`: Thai, Lao,
+# Khmer and Burmese line breaking (vendor/parley_engine drops the Chinese/Japanese word list).
+parley = { version = "0.12", default-features = false, features = ["system", "complex-scripts"] }
+skrifa = "0.44"
+# Rasterizes the vector icons (and everything in the software renderer).
+tiny-skia = { version = "0.12", optional = true }
+femtovg = { version = "0.28", default-features = false, features = ["swash"], optional = true }
+imgref = { version = "1.6", optional = true }
+rgb = { version = "0.8", optional = true }
+swash = { version = "0.2.7", default-features = false, features = ["std", "scale", "render"], optional = true }
+winit = { version = "0.30", default-features = false, features = ["rwh_06"], optional = true }
+softbuffer = { version = "0.4", default-features = false, optional = true }
+arboard = { version = "3", default-features = false, optional = true }

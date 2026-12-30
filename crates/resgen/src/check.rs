@@ -1,12 +1,12 @@
-//! `check`: validate generated outputs with the same parsers Slint uses (rspolib for .po, resvg
-//! for SVG) plus our own consistency checks.
+//! `check`: validate generated outputs with independent parsers (rspolib for .po, resvg for
+//! SVG) plus our own consistency checks.
 
 use crate::Ctx;
 use crate::plural::{self, eval};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// `{0}`, `{n}` placeholders of a Slint format string (escaped braces skipped).
+/// `{0}`, `{n}` placeholders of a format string (escaped braces skipped).
 fn placeholders(s: &str) -> Result<BTreeSet<String>, String> {
     let mut out = BTreeSet::new();
     let b: Vec<char> = s.chars().collect();
@@ -40,7 +40,6 @@ struct Catalog {
 fn load_po(path: &Path) -> Result<Catalog, String> {
     let file = rspolib::pofile(path).map_err(|e| format!("{}: rspolib: {e}", path.display()))?;
     let pf = file.metadata.get("Plural-Forms").ok_or_else(|| format!("{}: no Plural-Forms", path.display()))?;
-    // Same extraction as i-slint-compiler's TranslationsBuilder.
     let expr = pf
         .split(';')
         .find_map(|e| e.split_once('=').filter(|(k, _)| k.trim() == "plural").map(|(_, v)| v))

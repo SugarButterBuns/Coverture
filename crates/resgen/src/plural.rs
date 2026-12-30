@@ -3,7 +3,7 @@
 
 pub struct PluralRule {
     pub nplurals: usize,
-    /// C-like expression accepted by Slint's plural rule parser.
+    /// C-like expression, as in gettext catalogs.
     pub expr: &'static str,
     /// CLDR category for each gettext index.
     pub cats: &'static [&'static str],
@@ -105,8 +105,7 @@ pub fn rule_for(lang: &str) -> Option<PluralRule> {
     })
 }
 
-/// Evaluator for the plural expression grammar accepted by Slint's `plural_rule_parser`
-/// (i-slint-compiler 1.19 `translations.rs`): `n`, integers, `%`, comparisons, `&&`, `||`,
+/// Evaluator for the plural expression grammar of gettext catalogs: `n`, integers, `%`, comparisons, `&&`, `||`,
 /// `?:` and parentheses. Used to validate the expressions we emit.
 pub mod eval {
     #[derive(Clone, Copy, PartialEq, Debug)]

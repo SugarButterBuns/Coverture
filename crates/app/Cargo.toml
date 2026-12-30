@@ -22,17 +22,14 @@ coverture-core = { path = "../core" }
 musikr = { path = "../musikr" }
 playback = { path = "../playback" }
 log = "0.4"
-# No backend on the library: Android provides its own platform (crates/android), the desktop
-# binary gets winit below, the screenshot harness uses a custom headless platform.
-slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
-# SVG decoding for the vector icons (resvg: pure Rust).
-i-slint-core = { version = "=1.19.1", default-features = false, features = ["svg"] }
+# The interface layer: scenes, text, input. The renderer and window depend on the platform.
+coverture-ui = { path = "../ui" }
 # Inflates the bundled gettext catalogs (stored deflated by build.rs). Same version flate2
 # already links in through lofty, so this adds no code to the library.
 miniz_oxide = "0.9"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "backend-winit", "renderer-femtovg"] }
+coverture-ui = { path = "../ui", features = ["desktop"] }
 png = "0.17"
 # The WASAPI output of DesktopPlatform (falls back to a silent sink without a device).
 coverture-core = { path = "../core", features = ["desktop-audio"] }
@@ -44,5 +41,6 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 coverture-android = { path = "../android" }
 
 [build-dependencies]
-slint-build = { version = "=1.19.1", default-features = false, features = ["compat-1-18"] }
+# Reads the SVG icons at build time only.
+usvg = { version = "0.49", default-features = false }
 miniz_oxide = "0.9"

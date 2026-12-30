@@ -1,31 +1,39 @@
-//! Coverture app crate: the Slint UI (`ui/**.slint`, compiled by `build.rs`), the binding
-//! layer to the core view models, and the platform front ends. See ARCHITECTURE.md and
+//! Coverture app crate: the interface ([`view`]), the binding layer
+//! to the core view models, and the platform front ends. See ARCHITECTURE.md and
 //! UI_CONTRACT.md.
 //!
-//! - [`AppWindow`] / [`LockscreenWindow`]: the generated windows; their globals (`Nav`,
+//! - [`AppWindow`] / [`LockscreenWindow`]: the two windows; their state groups (`Nav`,
 //!   `HomeState`, `PlaybackState`, …) are the UI contract.
 //! - [`ui`]: the binding layer ([`ui::MainUi`], [`ui::LockscreenUi`]).
-//! - [`i18n`]: the gettext-backed core `Localizer` (same catalogs as the UI's `@tr`).
+//! - [`i18n`]: the gettext-backed core `Localizer` (same catalogs as the interface).
 //! - [`support`]: theming, locale selection, RGBA images, formatting.
 //! - [`mock`]: a fake library + controller implementing every callback (screenshots, demo).
 //! - `android` (Android only): the `UiHost` hosting the windows in the system's activities.
 //! - [`shell`] / [`testlib`] (desktop only): the desktop platform wrapper and app, and a
 //!   generated test library.
 
-slint::include_modules!();
-
 #[allow(dead_code)]
 pub mod generated {
     pub mod palettes;
     pub mod string_keys;
 }
+pub mod contract;
+pub mod handle;
 pub mod i18n;
 pub mod mock;
 pub mod support;
+pub mod theme;
 pub mod ui;
+pub mod view;
+
+pub use contract::*;
+pub use handle::{AppWindow, ComponentHandle, LockscreenWindow};
+pub use theme::{Palette, Theme};
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(not(target_os = "android"))]
+pub mod headless;
 #[cfg(not(target_os = "android"))]
 pub mod shell;
 #[cfg(not(target_os = "android"))]
@@ -43,8 +51,7 @@ pub fn run_desktop() -> Result<(), Box<dyn std::error::Error>> {
 
 /// The UI on the mock library (`coverture-desktop --mock`).
 #[cfg(not(target_os = "android"))]
-pub fn run_mock() -> Result<(), slint::PlatformError> {
-    use slint::ComponentHandle;
+pub fn run_mock() -> Result<(), coverture_ui::PlatformError> {
     let songs = std::env::var("COVERTURE_MOCK_SONGS").ok().and_then(|v| v.parse().ok()).unwrap_or(1500);
     let ui = AppWindow::new()?;
     let app = mock::MockApp::new(&ui, songs);

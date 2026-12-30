@@ -927,14 +927,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Ymarweddiad"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Thema ddu"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Defnyddio thema ddu pur"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Cynnwys"

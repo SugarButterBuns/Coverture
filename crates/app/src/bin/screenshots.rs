@@ -1,4 +1,4 @@
-//! `coverture-screenshots`: renders the UI to PNG files using a headless Slint platform
+//! `coverture-screenshots`: renders the UI to PNG files using a headless platform
 //! (software renderer), for visual review.
 //!
 //! Usage: `coverture-screenshots [OUT_DIR] [--only <substring>] [--real]`
@@ -19,7 +19,6 @@ mod mock;
 mod real;
 
 fn main() {
-    // Debug builds of the generated UI use deep stacks: run on a thread with a big one.
     #[cfg(not(target_os = "android"))]
-    std::thread::Builder::new().stack_size(256 << 20).spawn(mock::real_main).unwrap().join().unwrap();
+    mock::real_main();
 }

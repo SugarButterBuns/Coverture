@@ -5,99 +5,47 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-use slint::platform::{Platform, WindowAdapter, WindowEvent};
-use slint::{ComponentHandle, Model, ModelRc, PhysicalSize, Rgb8Pixel, SharedString, VecModel};
+use coverture_ui::render::soft::SoftRenderer;
+use coverture_ui::{ModelRc, PhysicalSize, VecModel, Window};
 
+use coverture::headless::Headless;
 use coverture::mock::{Item, MockApp};
 use coverture::support::ThemeMode;
 use coverture::*;
 
-type Queue = Arc<Mutex<Vec<Box<dyn FnOnce() + Send>>>>;
-
-pub(crate) struct Headless {
-    pub(crate) window: Rc<RefCell<Option<Rc<MinimalSoftwareWindow>>>>,
-    pub(crate) time: Rc<Cell<Duration>>,
-    pub(crate) queue: Queue,
-}
-
-/// `invoke_from_event_loop` support: closures are queued and run by `Shooter::advance`.
-struct Proxy(Queue);
-
-impl slint::platform::EventLoopProxy for Proxy {
-    fn quit_event_loop(&self) -> Result<(), slint::EventLoopError> {
-        Ok(())
-    }
-    fn invoke_from_event_loop(&self, event: Box<dyn FnOnce() + Send>) -> Result<(), slint::EventLoopError> {
-        self.0.lock().unwrap().push(event);
-        Ok(())
-    }
-}
-
-impl Platform for Headless {
-    fn new_event_loop_proxy(&self) -> Option<Box<dyn slint::platform::EventLoopProxy>> {
-        Some(Box::new(Proxy(self.queue.clone())))
-    }
-    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-        let w = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-        *self.window.borrow_mut() = Some(w.clone());
-        Ok(w)
-    }
-    fn duration_since_start(&self) -> Duration {
-        self.time.get()
-    }
-}
-
 pub(crate) struct Shooter {
     pub(crate) out: PathBuf,
     pub(crate) only: Option<String>,
-    pub(crate) time: Rc<Cell<Duration>>,
-    pub(crate) queue: Queue,
+    pub(crate) platform: Rc<Headless>,
+    renderer: RefCell<SoftRenderer>,
     pub(crate) count: Cell<usize>,
-    /// Downscaled copies for contact sheets: (name, w, h, rgb).
-    thumbs: RefCell<Vec<(String, u32, u32, Vec<u8>)>>,
+    /// Downscaled copies for contact sheets.
+    thumbs: RefCell<Vec<Thumb>>,
 }
+
+/// Name, width, height, RGB pixels.
+type Thumb = (String, u32, u32, Vec<u8>);
 
 impl Shooter {
     pub(crate) fn advance(&self, ms: u64) {
-        for _ in 0..(ms / 16).max(1) {
-            self.time.set(self.time.get() + Duration::from_millis(16));
-            self.pump();
-            slint::platform::update_timers_and_animations();
-        }
-    }
-
-    /// Run queued `invoke_from_event_loop` closures.
-    pub(crate) fn pump(&self) {
-        loop {
-            let jobs: Vec<_> = std::mem::take(&mut *self.queue.lock().unwrap());
-            if jobs.is_empty() {
-                break;
-            }
-            for j in jobs {
-                j();
-            }
-        }
+        self.platform.advance(ms);
     }
 
     pub(crate) fn wanted(&self, name: &str) -> bool {
         self.only.as_ref().map(|o| name.contains(o.as_str())).unwrap_or(true)
     }
 
-    pub(crate) fn shoot(&self, win: &MinimalSoftwareWindow, size: PhysicalSize, name: &str) {
+    pub(crate) fn shoot(&self, win: &Window, name: &str) {
         if !self.wanted(name) {
             return;
         }
-        self.advance(400);
         win.request_redraw();
+        self.advance(400);
+        let size = win.size();
         let (w, h) = (size.width as usize, size.height as usize);
-        let mut buf = vec![Rgb8Pixel::new(0, 0, 0); w * h];
-        win.draw_if_needed(|r| {
-            r.render(&mut buf, w);
-        });
+        let mut renderer = self.renderer.borrow_mut();
+        let buf: Vec<[u8; 3]> = renderer.render(&win.build()).as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]]).collect();
         let path = self.out.join(format!("{name}.png"));
         save_png(&path, w as u32, h as u32, &buf);
         self.thumb(name, w as u32, h as u32, &buf);
@@ -106,14 +54,13 @@ impl Shooter {
     }
 }
 
-fn save_png(path: &Path, w: u32, h: u32, buf: &[Rgb8Pixel]) {
+fn save_png(path: &Path, w: u32, h: u32, buf: &[[u8; 3]]) {
     let file = std::fs::File::create(path).expect("create png");
     let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, h);
     enc.set_color(png::ColorType::Rgb);
     enc.set_depth(png::BitDepth::Eight);
     let mut writer = enc.write_header().expect("png header");
-    let bytes: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-    writer.write_image_data(&bytes).expect("png data");
+    writer.write_image_data(buf.as_flattened()).expect("png data");
 }
 
 struct Config {
@@ -142,14 +89,9 @@ pub(crate) fn real_main() {
         }
     }
     std::fs::create_dir_all(&out).expect("create output dir");
-    let window = Rc::new(RefCell::new(None));
-    let time = Rc::new(Cell::new(Duration::ZERO));
-    let queue: Queue = Arc::default();
-    slint::platform::set_platform(Box::new(Headless { window: window.clone(), time: time.clone(), queue: queue.clone() }))
-        .unwrap();
-    let shooter = Shooter { out, only, time, queue, count: Cell::new(0), thumbs: RefCell::default() };
+    let shooter = Shooter { out, only, platform: Headless::install(true), renderer: RefCell::new(SoftRenderer::new()), count: Cell::new(0), thumbs: RefCell::default() };
     if real {
-        super::real::run(&shooter, &window);
+        super::real::run(&shooter);
         shooter.write_sheets();
         println!("{} screenshots", shooter.count.get());
         return;
@@ -165,17 +107,16 @@ pub(crate) fn real_main() {
         Config { tag: "landscape", width: 915., height: 412., scale: 2.625, dark: true, locale: "", insets: (24., 0.), full: false },
     ];
     for cfg in &configs {
-        run_config(&shooter, &window, cfg);
+        run_config(&shooter, cfg);
     }
     shooter.write_sheets();
     println!("{} screenshots", shooter.count.get());
 }
 
-fn run_config(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWindow>>>>, cfg: &Config) {
+fn run_config(sh: &Shooter, cfg: &Config) {
     let ui = AppWindow::new().unwrap();
-    let win = window.borrow().clone().unwrap();
     let size = PhysicalSize::new((cfg.width * cfg.scale).round() as u32, (cfg.height * cfg.scale).round() as u32);
-    win.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: cfg.scale });
+    ui.window().set_scale_factor(cfg.scale);
     ui.window().set_size(size);
     ui.show().unwrap();
     ui.global::<Theme>().set_reduce_motion(true);
@@ -184,7 +125,7 @@ fn run_config(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWindow>
     app.set_theme(|t| t.mode = if cfg.dark { ThemeMode::Dark } else { ThemeMode::Light });
     coverture::support::apply_locale(&ui, cfg.locale);
     let t = cfg.tag;
-    let shot = |name: &str| sh.shoot(&win, size, &format!("{t}_{name}"));
+    let shot = |name: &str| sh.shoot(ui.window(), &format!("{t}_{name}"));
     let nav = || ui.global::<Nav>();
     let reset = || {
         app.reset_to_home();
@@ -282,11 +223,11 @@ fn run_config(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWindow>
         if cfg.tag == "phone-rtl-ar" || cfg.tag == "phone-de" {
             settings_and_dialogs(&ui, &app, &shot, false);
         }
-        lockscreen(sh, window, cfg, &app);
+        lockscreen(sh, cfg, &app);
         return;
     }
     settings_and_dialogs(&ui, &app, &shot, true);
-    lockscreen(sh, window, cfg, &app);
+    lockscreen(sh, cfg, &app);
 }
 
 fn settings_and_dialogs(ui: &AppWindow, app: &Rc<MockApp>, shot: &dyn Fn(&str), full: bool) {
@@ -346,19 +287,9 @@ fn settings_and_dialogs(ui: &AppWindow, app: &Rc<MockApp>, shot: &dyn Fn(&str), 
     shot("69_song_properties");
     nav().set_dialog(DialogKind::Accent);
     shot("70_accent");
-    let pl = ui.global::<PrefLists>();
-    pl.set_key("KEY_THEME2".into());
-    pl.set_title_key("set_theme".into());
-    pl.set_entries(pl.get_theme());
-    pl.set_icons(pl.get_theme_icons());
-    pl.set_selected(0);
-    nav().set_dialog(DialogKind::IntList);
+    ui.open_list_preference("KEY_THEME2");
     shot("71_theme_list");
-    pl.set_key("auxio_play_in_parent_with".into());
-    pl.set_title_key("set_play_in_parent_with".into());
-    pl.set_entries(pl.get_play_in_parent());
-    pl.set_icons(ModelRc::new(VecModel::default()));
-    nav().set_dialog(DialogKind::IntList);
+    ui.open_list_preference("auxio_play_in_parent_with");
     shot("72_play_in_parent_list");
     nav().set_dialog(DialogKind::Tabs);
     shot("73_tabs");
@@ -377,30 +308,27 @@ fn settings_and_dialogs(ui: &AppWindow, app: &Rc<MockApp>, shot: &dyn Fn(&str), 
     nav().set_dialog(DialogKind::Message);
     shot("78_message");
     nav().set_dialog(DialogKind::None);
-    let _: SharedString = ui.global::<Str>().get_lbl_ok();
-    let _ = ui.global::<HomeState>().get_tabs().row_count();
 }
 
-fn lockscreen(sh: &Shooter, window: &Rc<RefCell<Option<Rc<MinimalSoftwareWindow>>>>, cfg: &Config, app: &Rc<MockApp>) {
+fn lockscreen(sh: &Shooter, cfg: &Config, app: &Rc<MockApp>) {
     if cfg.tag.starts_with("tablet") {
         return;
     }
     let lock = LockscreenWindow::new().unwrap();
-    let win = window.borrow().clone().unwrap();
     let size = PhysicalSize::new((cfg.width * cfg.scale).round() as u32, (cfg.height * cfg.scale).round() as u32);
-    win.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: cfg.scale });
+    lock.window().set_scale_factor(cfg.scale);
     lock.window().set_size(size);
     lock.show().unwrap();
     lock.global::<Theme>().set_reduce_motion(true);
     coverture::support::apply_insets(&lock, cfg.insets.0, cfg.insets.1, 0., 0., 0.);
     app.fill_lockscreen(&lock);
-    sh.shoot(&win, size, &format!("{}_80_lockscreen", cfg.tag));
+    sh.shoot(lock.window(), &format!("{}_80_lockscreen", cfg.tag));
     lock.hide().unwrap();
 }
 
 impl Shooter {
     /// Box-downscales a shot so it fits 400x800 (portrait) / 800x400 (landscape).
-    fn thumb(&self, name: &str, w: u32, h: u32, buf: &[Rgb8Pixel]) {
+    fn thumb(&self, name: &str, w: u32, h: u32, buf: &[[u8; 3]]) {
         let f = ((w as f32 / 400.0).max(h as f32 / 800.0)).ceil().max(1.0) as u32;
         let f = if w > h { ((w as f32 / 800.0).max(h as f32 / 400.0)).ceil().max(1.0) as u32 } else { f };
         let (tw, th) = (w / f, h / f);
@@ -411,9 +339,9 @@ impl Shooter {
                 for dy in 0..f {
                     for dx in 0..f {
                         let p = buf[((ty * f + dy) * w + tx * f + dx) as usize];
-                        acc[0] += p.r as u32;
-                        acc[1] += p.g as u32;
-                        acc[2] += p.b as u32;
+                        acc[0] += p[0] as u32;
+                        acc[1] += p[1] as u32;
+                        acc[2] += p[2] as u32;
                     }
                 }
                 let i = ((ty * tw + tx) * 3) as usize;
@@ -464,14 +392,14 @@ impl Shooter {
                 rh = rh.max(*h);
             }
             let sh = y + rh;
-            let mut img = vec![Rgb8Pixel::new(40, 40, 40); (sw * sh) as usize];
+            let mut img = vec![[40, 40, 40]; (sw * sh) as usize];
             for (k, &i) in sheet.iter().enumerate() {
                 let (name, w, h, px) = &thumbs[i];
                 let (ox, oy) = pos[k];
                 for ty in 0..*h {
                     for tx in 0..*w {
                         let s = ((ty * w + tx) * 3) as usize;
-                        img[((oy + ty) * sw + ox + tx) as usize] = Rgb8Pixel::new(px[s], px[s + 1], px[s + 2]);
+                        img[((oy + ty) * sw + ox + tx) as usize] = [px[s], px[s + 1], px[s + 2]];
                     }
                 }
                 index.push_str(&format!("sheet_{si:02}: {name}\n"));

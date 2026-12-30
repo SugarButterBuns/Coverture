@@ -945,14 +945,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Perilaku"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Tema hitam"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Gunakan tema gelap hitam pekat"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Konten"

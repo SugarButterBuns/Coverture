@@ -17,8 +17,8 @@ use coverture_android::system::{self, Lockscreen, SystemConfig, UiHost};
 use coverture_core::runtime::{AppEvent, AppRuntime, LaunchAction};
 use coverture_core::text::Localizer;
 use coverture_core::util::Subscription;
-use slint::ComponentHandle;
 
+use crate::ComponentHandle;
 use crate::ui::{DynamicColors, LockscreenUi, MainUi, SystemTheme, UiOptions};
 
 coverture_android::android_main!(init);

@@ -1,4 +1,4 @@
-//! The binding layer: connects the Slint UI contract (`ui/contract.slint`) to the core view
+//! The binding layer: connects the UI contract (`contract.rs`) to the core view
 //! models (`coverture_core::vm`).
 //!
 //! * [`MainUi`] owns an [`AppWindow`] bound to an [`AppRuntime`]: view model state is pushed
@@ -8,7 +8,7 @@
 //! * [`LockscreenUi`] does the same for the [`LockscreenWindow`] (playback controls only).
 //!
 //! View model notifications arrive on arbitrary threads; they only set dirty bits and post one
-//! `slint::invoke_from_event_loop` per batch, so all UI work happens on the UI thread and the
+//! `coverture_ui::invoke_from_event_loop` per batch, so all UI work happens on the UI thread and the
 //! playback/indexing threads never block on it.
 //!
 //! The API is toolkit-level and platform-neutral: hosts (the Android activities, the desktop
@@ -35,10 +35,11 @@ use coverture_core::text::Text;
 use coverture_core::util::Subscription;
 use coverture_core::vm::ViewModels;
 use coverture_core::vm::about::SettingsViewModel;
-use slint::{ComponentHandle, ModelRc, Timer};
+use coverture_ui::{ModelRc, Timer};
 
 use crate::support::{self, ThemeConfig, ThemeMode};
-use crate::{Anim, AppWindow, Snackbar};
+use crate::handle::Weak as UiWeak;
+use crate::{AppWindow, ComponentHandle, Snackbar};
 
 pub use lockscreen::LockscreenUi;
 
@@ -83,7 +84,7 @@ impl Pending {
         self.bits.fetch_or(bits, Ordering::SeqCst);
         if !self.scheduled.swap(true, Ordering::SeqCst) {
             let id = self.id;
-            if slint::invoke_from_event_loop(move || flush(id)).is_err() {
+            if coverture_ui::invoke_from_event_loop(move || flush(id)).is_err() {
                 // No event loop (yet): flushed by the next explicit `flush`.
                 self.scheduled.store(false, Ordering::SeqCst);
             }
@@ -135,7 +136,7 @@ thread_local! {
 /// Show a platform toast as a snackbar in every live main window (any thread). The desktop
 /// platform routes `Platform::show_toast` here.
 pub fn post_toast(text: Text) {
-    let _ = slint::invoke_from_event_loop(move || {
+    let _ = coverture_ui::invoke_from_event_loop(move || {
         TOAST_TARGETS.with(|t| {
             t.borrow_mut().retain(|w| w.strong_count() > 0);
             if let Some(b) = t.borrow().iter().rev().find_map(Weak::upgrade) {
@@ -240,7 +241,7 @@ pub(crate) struct Binding {
     pub rt: AppRuntime,
     pub vms: ViewModels,
     pub settings: SettingsViewModel,
-    pub ui: slint::Weak<AppWindow>,
+    pub ui: UiWeak<AppWindow>,
     pub pending: Arc<Pending>,
     pub home_rows: [Rc<rows::RowModel>; 5],
     pub detail_rows: Rc<rows::RowModel>,
@@ -278,7 +279,7 @@ impl Drop for Binding {
 
 /// The main UI: an [`AppWindow`] driven by the runtime's view models.
 ///
-/// Create it on the UI thread after the Slint platform is set up. Keep it alive as long as the
+/// Create it on the UI thread after the interface platform is set up. Keep it alive as long as the
 /// window is shown; the window can be re-attached to new host surfaces (Android activity
 /// recreation) without losing state.
 pub struct MainUi {
@@ -288,12 +289,12 @@ pub struct MainUi {
 
 impl MainUi {
     /// Bind a new main window to `runtime`.
-    pub fn new(runtime: &AppRuntime) -> Result<MainUi, slint::PlatformError> {
+    pub fn new(runtime: &AppRuntime) -> Result<MainUi, coverture_ui::PlatformError> {
         Self::with_options(runtime, UiOptions::default())
     }
 
     /// Bind a new main window with explicit options.
-    pub fn with_options(runtime: &AppRuntime, options: UiOptions) -> Result<MainUi, slint::PlatformError> {
+    pub fn with_options(runtime: &AppRuntime, options: UiOptions) -> Result<MainUi, coverture_ui::PlatformError> {
         let window = AppWindow::new()?;
         let id = next_id();
         let pending = Pending::new(id);
@@ -325,7 +326,7 @@ impl MainUi {
         {
             let mut st = binding.st.borrow_mut();
             st.theme.dynamic = options.system.dynamic;
-            st.theme.system_dark = options.system.dark.unwrap_or_else(|| window.get_system_dark());
+            st.theme.system_dark = options.system.dark.unwrap_or_else(|| window.window().system_dark());
         }
         window.global::<crate::PlaybackState>().set_has_equalizer(options.has_equalizer);
         binding.install(&window);
@@ -358,7 +359,7 @@ impl MainUi {
         {
             let mut st = self.binding.st.borrow_mut();
             st.system_dark_override = system.dark;
-            st.theme.system_dark = system.dark.unwrap_or_else(|| self.window.get_system_dark());
+            st.theme.system_dark = system.dark.unwrap_or_else(|| self.window.window().system_dark());
             st.theme.dynamic = system.dynamic;
         }
         self.binding.pending.mark(dirty::THEME);
@@ -407,7 +408,7 @@ impl MainUi {
             self.binding.sync_position(&self.window);
             self.binding.ticker.restart();
         } else {
-            self.binding.ticker.stop();
+            self.binding.ticker.pause();
         }
     }
 
@@ -460,20 +461,14 @@ impl Binding {
         }));
     }
 
-    /// The position ticker for when the animation clock is stopped (reduced motion): while it
-    /// runs, the clock updates the position itself (`position-tick`), in frames drawn anyway.
+    /// Updates the position while music plays.
     fn start_ticker(self: &Rc<Self>, interval_ms: u64) {
         let weak = Rc::downgrade(self);
-        let last_tick = Cell::new(-1);
-        self.ticker.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(interval_ms.max(16)), move || {
+        self.ticker.start(coverture_ui::TimerMode::Repeated, std::time::Duration::from_millis(interval_ms.max(16)), move || {
             if let Some(b) = weak.upgrade()
                 && let Some(ui) = b.ui.upgrade()
                 && b.vms.playback.is_playing()
             {
-                let tick = ui.global::<Anim>().get_tick();
-                if last_tick.replace(tick) != tick {
-                    return;
-                }
                 b.sync_position(&ui);
             }
         });

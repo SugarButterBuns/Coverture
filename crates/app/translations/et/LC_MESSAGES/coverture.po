@@ -957,14 +957,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Käitumine"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Must kujundus"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Tumeda kujunduse puhul kasuta süsimusta kujundust"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Sisu"

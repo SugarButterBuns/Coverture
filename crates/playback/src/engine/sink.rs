@@ -43,10 +43,12 @@ impl std::error::Error for SinkError {}
 ///   reconfigurations (create the session id once with `AudioManager.generateAudioSessionId()`)
 ///   so external equalizers stay attached.
 /// * **write**: only called while playing. Accepts interleaved `f32` samples (a whole number of
-///   frames) and returns how many *frames* were accepted. It should block until at least some
-///   space is available, but not for much longer than ~50 ms, returning a partial count (or 0) so
-///   the engine can service commands. With `AudioTrack`, use `WRITE_NON_BLOCKING` plus a short
-///   wait, or `WRITE_BLOCKING` with small chunks.
+///   frames) and returns how many *frames* were accepted: a partial count, or 0, when it is full.
+///   It may block a little for space, but not for much longer than ~50 ms: commands wait meanwhile.
+/// * **refill_after** (optional): asked after a write that accepted nothing: how long the engine
+///   may sleep before it writes again. A sink with a big buffer lets it run down to about half, so
+///   that the processor sleeps in between instead of topping it up all the time. The engine wakes
+///   earlier for commands and for item boundaries.
 /// * **play / pause**: start/stop rendering; pausing must keep pending data (`AudioTrack.pause()`).
 /// * **flush**: called while paused; discards pending data and resets the counters to 0
 ///   (`AudioTrack.flush()`).
@@ -63,6 +65,10 @@ pub trait AudioSink: Send {
     fn configure(&mut self, format: SinkFormat) -> Result<(), SinkError>;
     /// Write interleaved samples; returns the number of frames accepted. See the trait docs.
     fn write(&mut self, samples: &[f32]) -> Result<usize, SinkError>;
+    /// How long to leave a full sink alone. See the trait docs.
+    fn refill_after(&self) -> Duration {
+        Duration::from_millis(2)
+    }
     /// Start or resume rendering.
     fn play(&mut self);
     /// Pause rendering, keeping pending data.

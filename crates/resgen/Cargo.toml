@@ -4,10 +4,10 @@ version.workspace = true
 edition = "2024"
 license.workspace = true
 publish = false
-description = "Converts the original Android resources (strings, vector drawables, colour schemes) into gettext catalogs, a Slint global, SVG icons and Rust tables."
+description = "Converts the original Android resources (strings, vector drawables, colour schemes) into gettext catalogs, SVG icons and Rust tables."
 
 [dependencies]
 roxmltree = "0.21"
-# Validation (`check` subcommand): the .po parser Slint itself uses, and the SVG renderer Slint uses.
+# Validation (`check` subcommand): a .po parser and an SVG renderer.
 rspolib = "0.1.2"
 resvg = { version = "0.49", default-features = false }

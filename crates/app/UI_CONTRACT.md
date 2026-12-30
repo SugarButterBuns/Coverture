@@ -1,7 +1,7 @@
 # Coverture UI contract
 
-The UI is plain Slint (`crates/app/ui/**.slint`, compiled by `build.rs` with `slint-build`).
-Rust drives it only through the exported **globals** of two windows:
+The screens are plain Rust (`src/view/`, drawn with `crates/ui`). The binding layer drives them
+only through the **globals** of two windows (`src/handle.rs`):
 
 | Window | Activity | Notes |
 |---|---|---|
@@ -9,20 +9,18 @@ Rust drives it only through the exported **globals** of two windows:
 | `LockscreenWindow` | `LockscreenActivity` | uses `PlaybackState`, `LockscreenState`, `Theme` |
 
 Each window instance has **its own copy of every global**; fill both when both exist.
-The contract lives in `ui/contract.slint` (structs, enums, globals, all documented inline);
-theming in `ui/theme.slint`. Generated Rust names follow Slint rules: `kebab-case` ->
-`snake_case`, `type` -> `r#type`, enum values -> `CamelCase`
-(`DialogKind::PlaylistName`), callbacks -> `on_<name>`, pure functions -> `invoke_<name>`.
+The contract lives in `src/contract.rs` (structs, enums, globals, all documented inline);
+theming in `src/theme.rs`. A property `x` has `get_x()` and `set_x(..)` (which asks for a new
+frame if the value changed), a callback `y` has `on_y(..)` and `invoke_y(..)`. Names are written
+in `kebab-case` below.
 
 ## Conventions
 
 - `in` = written by Rust, `in-out` = shared (the UI changes it too, e.g. `HomeState.current-tab`,
   `Nav.dialog`, settings toggles), callbacks = UI -> Rust events.
 - **Text**: names from the library are passed verbatim; every other text is a string-resource
-  key (the Android `strings.xml` name, e.g. `"lbl_songs"`, `"def_artist"`) and is resolved in
-  Slint (`Str.<key>` properties / functions, or `StrKey.get(key)` for keys known at runtime).
-  Rust can also translate: `ui.global::<StrKey>().invoke_get("lng_queue_added".into())`, or
-  any `ui.global::<Str>().get_<key>()` / `invoke_<fmt_key>(...)`.
+  key (the Android `strings.xml` name, e.g. `"lbl_songs"`, `"def_artist"`) and is resolved by
+  the screens (`src/i18n.rs`).
 - **Ids**: every row carries `id`, a stable core id. Events refer to items by id, never by
   position (except explicit index-based callbacks: queue and playlist editing, `popup-text`).
   Lists that mix types (search, detail) must make ids unique within the list; the mock encodes
@@ -37,7 +35,7 @@ theming in `ui/theme.slint`. Generated Rust names follow Slint rules: `kebab-cas
 ## Lists (10k+ rows)
 
 All music lists are `[ListRow]` models rendered by a virtualised `ListView` (only visible rows
-are instantiated). Implement `slint::Model` lazily — `mock::LazyRows` is the reference: it
+are instantiated). Implement `coverture_ui::Model` lazily — `mock::LazyRows` is the reference: it
 stores a compact `Vec<RowSpec>` and builds `ListRow`s (and loads covers) in `row_data`.
 Use `ModelNotify::row_changed(i)` for cover arrival / playing / selection changes and
 `reset()` for re-sorts. `ListRow.kind` (`RowKind`) picks the row layout:
@@ -52,11 +50,11 @@ Use `ModelNotify::row_changed(i)` for cover arrival / playing / selection change
 | `divider` | divider | — |
 | `editable-song` | queue / playlist editing row | as song, `dimmed` for already played |
 
-`InfoKind` builds the secondary line with correct plurals in Slint (album/artist/song counts,
+`InfoKind` builds the secondary line with correct plurals (album/artist/song counts,
 album info "date • N songs • duration", playlist "N songs • duration").
 Fast scroller popup text comes from `popup-text(list, index)` (pure callback).
 
-## Globals (summary — see `contract.slint` for every field)
+## Globals (summary — see `contract.rs` for every field)
 
 - `Nav`: `screen` (`Screen`), `direction` (+1 forward / -1 back, drives the shared-axis
   transition), `can-go-back`, `dialog` (`DialogKind`, one modal at a time), `sheet-visible`,
@@ -89,10 +87,10 @@ Fast scroller popup text comes from `popup-text(list, index)` (pure callback).
   delete, export path style, pickers `choices`), `SongDetailState.properties`,
   `MessageState`, `ErrorState` (trace + copy/report/retry).
 - `SettingsState`: every preference value (UI indices for list prefs: theme 0 auto/1 light/
-  2 dark; bar action, play-in-list/parent, cover mode, ReplayGain indices follow the original
+  2 dark/3 OLED; bar action, play-in-list/parent, cover mode, ReplayGain indices follow the original
   `entries_*` arrays), accent list, tabs, separators, music-location dialog state; callbacks
   `int-changed/bool-changed/float-changed(key, value)` with the **original preference keys**
-  (`KEY_THEME2`, `auxio_accent2`, `KEY_BLACK_THEME`, …), `preference-clicked(key)`,
+  (`KEY_THEME2`, `auxio_accent2`, `auxio_round_covers`, …), `preference-clicked(key)`,
   `tabs-changed`, `separators-changed`, location add/remove, `grant-storage`,
   `locations-mode-changed(int)` (the dialog's mode tabs: 0 file picker / 1 media store) and
   `locations-saved()` (the dialog's Save button; nothing is committed before it).
@@ -100,12 +98,12 @@ Fast scroller popup text comes from `popup-text(list, index)` (pure callback).
 - `LockscreenState` (lockscreen window): `time`, `date` (format with the platform locale),
   `backdrop` (small blurred art, stretched), `unlock()`.
 - `Snackbar`: set `message` (+ `action-label`) and increment `serial` to show.
-- `Theme` (`ui/theme.slint`): `palette` (`Palette`, 32 Material roles), `dark`, `round-mode`,
+- `Theme` (`src/theme.rs`): `palette` (`Palette`, 32 Material roles), `dark`, `round-mode`,
   `rtl`, insets `inset-top/bottom/left/right`, `ime-bottom` (logical px), `reduce-motion`,
   `shown` (window on screen; looping animation timers stop when false — `MainUi::set_shown`).
   Use `support::apply_theme(&window, &ThemeConfig)` (accent, dynamic colour schemes from the
-  platform, dark/auto, black theme) and `support::apply_insets(...)`.
-- Window-level (both windows): `system-dark` (the backend's `Palette.color-scheme`) with
+  platform, dark/auto, OLED) and `support::apply_insets(...)`.
+- Window-level (both windows): `system-dark` (from the host) with
   `system-dark-changed(bool)` (re-applies an "auto" theme), and handlers copying
   `safe-area-insets` / `virtual-keyboard-size` (filled by the Android backend) into the `Theme`
   insets, so hosts need not call `apply_insets` on Android.
@@ -138,13 +136,12 @@ Fast scroller popup text comes from `popup-text(list, index)` (pure callback).
 
 - Source of truth: the original `res/values*/strings.xml`. `cargo run -p resgen -- strings`
   regenerates `translations/<lang>/LC_MESSAGES/coverture.po` (59 languages, plurals as
-  `msgid_plural`, `%1$s`/`%d` -> `{0}`/`{n}`), `translations/coverture.pot`,
-  `ui/generated/strings.slint` (`Str` global) and `src/generated/string_keys.rs`.
+  `msgid_plural`, `%1$s`/`%d` -> `{0}`/`{n}`), `translations/coverture.pot` and `src/generated/string_keys.rs`.
   `cargo run -p resgen -- all` also regenerates icons (`ui/icons/*.svg`) and accent palettes
-  (`src/generated/palettes.rs`). `build.rs` bundles the .po files (`with_bundled_translations`).
+  (`src/generated/palettes.rs`). `build.rs` bundles the .po files.
 - Runtime switching: `support::apply_locale(&window, "pt-BR")` maps Android/BCP-47 tags to a
-  bundled language (`pt_BR`, `zh-Hant` -> `zh_TW`, `in` -> `id`, …, English fallback), calls
-  `slint::select_bundled_translation` (all windows re-render immediately) and sets `Theme.rtl`.
+  bundled language (`pt_BR`, `zh-Hant` -> `zh_TW`, `in` -> `id`, …, English fallback), selects
+  that translation (all windows draw again immediately) and sets `Theme.rtl`.
   Call it after the first window exists.
 
 ## Running
@@ -159,7 +156,9 @@ Fast scroller popup text comes from `popup-text(list, index)` (pure callback).
   with the software renderer, plus `sheet_NN.png` contact sheets and `sheets.txt` (index).
   `--real` instead runs the real core over a generated test library (`testlib.rs`) and drives
   the binding through the contract callbacks (`real_*.png`). Desktop only.
-- Tests: `cargo test -p coverture --lib` (catalogs, row diffing, an end-to-end binding scenario).
+- Tests: `cargo test -p coverture` (catalogs, row diffing, an end-to-end binding scenario, and
+  `tests/gestures.rs`: real touches on the real screens, e.g. that no tap or swipe on the mini
+  player reaches the list under it).
 - Windows-gnu build note (this machine has no GNU binutils `dlltool`; GNU ld 2.44 mis-merges the
   llvm-dlltool import libraries of `windows-link`, producing a corrupt import table that crashes
   before `main`). Build the deps with `RUSTFLAGS=-Cdlltool=<NDK>/toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-dlltool.exe`

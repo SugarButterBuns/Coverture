@@ -1,4 +1,4 @@
-//! On-device harness for [`coverture_android::system`]: a minimal Slint UI (song list,
+//! On-device harness for [`coverture_android::system`]: a minimal UI (song list,
 //! transport buttons, a few platform requests) and a lockscreen player window, hosted through
 //! [`UiHost`]. Everything else (service, session, notification, browser, widget, lockscreen
 //! rules, cover provider, Tasker) is the real system layer.
@@ -7,8 +7,11 @@
 
 #![cfg(target_os = "android")]
 
-use std::cell::{OnceCell, RefCell};
-use std::rc::Rc;
+#[path = "../../android-demo/src/kit.rs"]
+mod kit;
+
+use std::cell::{Cell, OnceCell, RefCell};
+use std::rc::{Rc, Weak};
 
 use coverture_android::components::{Activity, ActivityHooks};
 use coverture_android::jni::JNIEnv;
@@ -20,107 +23,105 @@ use coverture_core::model::LocationMode;
 use coverture_core::platform::{PlatformRequest, PlatformResponse};
 use coverture_core::runtime::{AppEvent, AppRuntime, LaunchAction};
 use coverture_core::util::Subscription;
+use coverture_ui::{Align, Color, Image, Rect, Scroll, SharedString, Ui, Window, mark_dirty};
+use kit::{BODY, Column, HEADING, TITLE};
 use musikr::SongId;
 use playback::ShuffleMode;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-slint::slint! {
-    #[edition = "1.19"]
-    import { Button, ListView, Palette } from "std-widgets.slint";
+type Click = Rc<dyn Fn()>;
 
-    export struct SongRow { title: string, subtitle: string }
+struct MainWindow {
+    window: Window,
+    rt: AppRuntime,
+    /// Title and artists of every song.
+    songs: RefCell<Vec<(SharedString, SharedString)>>,
+    now_playing: RefCell<String>,
+    status: RefCell<String>,
+    playing: Cell<bool>,
+    scroll: Rc<Scroll>,
+}
 
-    export component MainWindow inherits Window {
-        in property <[SongRow]> songs;
-        in property <string> now-playing: "Nothing playing";
-        in property <string> status: "";
-        in property <bool> playing;
-        callback song-clicked(int);
-        callback prev();
-        callback toggle();
-        callback next();
-        callback shuffle-all();
-        callback storage();
-        callback lockscreen();
-        callback share();
-        callback equalizer();
-        callback pin-widget();
-        callback observe();
-        background: Palette.background;
-
-        VerticalLayout {
-            padding-top: root.safe-area-insets.top + 8px;
-            padding-bottom: root.safe-area-insets.bottom + 8px;
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 6px;
-            Text { text: "Coverture system harness"; font-size: 20px; font-weight: 700; color: Palette.foreground; }
-            Text { text: root.now-playing; color: Palette.foreground; wrap: word-wrap; }
-            Text { text: root.status; color: Palette.foreground; opacity: 0.7; wrap: word-wrap; }
-            HorizontalLayout {
-                spacing: 6px;
-                Button { text: "Prev"; clicked => { root.prev(); } }
-                Button { text: root.playing ? "Pause" : "Play"; clicked => { root.toggle(); } }
-                Button { text: "Next"; clicked => { root.next(); } }
-                Button { text: "Shuffle"; clicked => { root.shuffle-all(); } }
-                Button { text: "Observe"; clicked => { root.observe(); } }
-            }
-            HorizontalLayout {
-                spacing: 6px;
-                Button { text: "Storage"; clicked => { root.storage(); } }
-                Button { text: "Lockscreen"; clicked => { root.lockscreen(); } }
-                Button { text: "Share"; clicked => { root.share(); } }
-                Button { text: "EQ"; clicked => { root.equalizer(); } }
-                Button { text: "Widget"; clicked => { root.pin-widget(); } }
-            }
-            ListView {
-                vertical-stretch: 1;
-                for s[i] in root.songs: TouchArea {
-                    height: 56px;
-                    clicked => { root.song-clicked(i); }
-                    VerticalLayout {
-                        padding: 6px;
-                        alignment: center;
-                        Text { text: s.title; color: Palette.foreground; font-size: 16px; }
-                        Text { text: s.subtitle; color: Palette.foreground; opacity: 0.7; }
-                    }
-                }
-            }
-        }
+impl MainWindow {
+    fn view(&self, ui: &mut Ui) {
+        let mut col = Column::new(ui, self.window.system_dark());
+        let c = col.c;
+        let act = |f: fn(&AppRuntime)| -> Click {
+            let rt = self.rt.clone();
+            Rc::new(move || f(&rt))
+        };
+        col.text(ui, "Coverture system harness", &HEADING, c.text);
+        col.text(ui, &self.now_playing.borrow(), &BODY, c.text);
+        col.text(ui, &self.status.borrow(), &BODY, c.dim);
+        col.buttons(ui, &[
+            ("Prev", act(|rt| rt.playback().prev())),
+            (if self.playing.get() { "Pause" } else { "Play" }, act(|rt| rt.playback().toggle_playing())),
+            ("Next", act(|rt| rt.playback().next())),
+            ("Shuffle", act(shuffle_all)),
+            ("Observe", act(toggle_observing)),
+        ]);
+        col.buttons(ui, &[
+            ("Storage", act(ask_for_storage)),
+            ("Lockscreen", act(enable_lockscreen)),
+            ("Share", act(share)),
+            ("EQ", act(open_equalizer)),
+            ("Widget", Rc::new(pin_widget)),
+        ]);
+        let rt = self.rt.clone();
+        let songs = self.songs.borrow();
+        col.list(ui, &self.scroll, songs.len(), 56.0, Rc::new(move |i| play_song(&rt, i)), |ui, i, r| {
+            let mut r = r.inset(6.0, 6.0);
+            let title = r.cut_top(r.h / 2.0);
+            ui.text(title, &songs[i].0, &TITLE, Align::Left, c.text);
+            ui.text(r, &songs[i].1, &BODY, Align::Left, c.dim);
+        });
     }
+}
 
-    export component LockWindow inherits Window {
-        in property <image> cover-art;
-        in property <image> backdrop;
-        in property <string> song-title;
-        in property <string> artist;
-        in property <bool> playing;
-        callback toggle();
-        callback prev();
-        callback next();
-        callback unlock();
-        background: #000;
+struct LockWindow {
+    window: Window,
+    rt: AppRuntime,
+    lockscreen: RefCell<Option<Lockscreen>>,
+    cover: RefCell<Image>,
+    backdrop: RefCell<Image>,
+    title: RefCell<SharedString>,
+    artist: RefCell<SharedString>,
+    playing: Cell<bool>,
+}
 
-        Image { width: parent.width; height: parent.height; source: root.backdrop; image-fit: cover; opacity: 0.6; }
-        VerticalLayout {
-            padding-top: root.safe-area-insets.top + 24px;
-            padding-bottom: root.safe-area-insets.bottom + 24px;
-            padding-left: 24px;
-            padding-right: 24px;
-            spacing: 12px;
-            alignment: center;
-            Image { height: 280px; source: root.cover-art; image-fit: contain; }
-            Text { text: root.song-title; color: #fff; font-size: 22px; horizontal-alignment: center; }
-            Text { text: root.artist; color: #ddd; font-size: 16px; horizontal-alignment: center; }
-            HorizontalLayout {
-                spacing: 12px;
-                alignment: center;
-                Button { text: "Prev"; clicked => { root.prev(); } }
-                Button { text: root.playing ? "Pause" : "Play"; clicked => { root.toggle(); } }
-                Button { text: "Next"; clicked => { root.next(); } }
-            }
-            Button { text: "Unlock"; clicked => { root.unlock(); } }
-        }
+impl LockWindow {
+    fn view(&self, ui: &mut Ui) {
+        let mut col = Column::new(ui, true);
+        let c = col.c;
+        let (w, h) = ui.size();
+        ui.push_alpha(0.6);
+        ui.image(Rect::new(0.0, 0.0, w, h), &self.backdrop.borrow(), 0.0);
+        ui.pop_alpha();
+        col.take((h - 520.0).max(0.0) / 2.0);
+        let art = col.take(280.0);
+        let size = self.cover.borrow().size();
+        ui.image(art.fit(size.width as f32, size.height as f32), &self.cover.borrow(), 0.0);
+        let row = col.take(32.0);
+        ui.text(row, &self.title.borrow(), &HEADING, Align::Center, Color::WHITE);
+        let row = col.take(24.0);
+        ui.text(row, &self.artist.borrow(), &TITLE, Align::Center, c.dim);
+        let act = |f: fn(&AppRuntime)| -> Click {
+            let rt = self.rt.clone();
+            Rc::new(move || f(&rt))
+        };
+        col.buttons(ui, &[
+            ("Prev", act(|rt| rt.playback().prev())),
+            (if self.playing.get() { "Pause" } else { "Play" }, act(|rt| rt.playback().toggle_playing())),
+            ("Next", act(|rt| rt.playback().next())),
+        ]);
+        let lockscreen = self.lockscreen.borrow().clone();
+        col.buttons(ui, &[(
+            "Unlock",
+            Rc::new(move || {
+                if let Some(l) = &lockscreen {
+                    l.request_unlock();
+                }
+            }),
+        )]);
     }
 }
 
@@ -144,13 +145,15 @@ fn init() {
 
 #[derive(Default)]
 struct DemoUi {
-    main: OnceCell<MainWindow>,
-    lock: OnceCell<LockWindow>,
+    main: OnceCell<Rc<MainWindow>>,
+    lock: OnceCell<Rc<LockWindow>>,
     sub: RefCell<Option<Subscription>>,
 }
 
 thread_local! {
-    static MAIN: OnceCell<slint::Weak<MainWindow>> = const { OnceCell::new() };
+    static MAIN: OnceCell<Weak<MainWindow>> = const { OnceCell::new() };
+    /// Kept here because core events arrive on any thread, which an `Rc` may not visit.
+    static LOCK: RefCell<Weak<LockWindow>> = const { RefCell::new(Weak::new()) };
 }
 
 fn status(text: String) {
@@ -158,7 +161,8 @@ fn status(text: String) {
     post_to_main(move || {
         MAIN.with(|m| {
             if let Some(ui) = m.get().and_then(|w| w.upgrade()) {
-                ui.set_status(text.into());
+                *ui.status.borrow_mut() = text;
+                mark_dirty();
             }
         })
     });
@@ -166,92 +170,115 @@ fn status(text: String) {
 
 fn refresh_main(rt: &AppRuntime) {
     let Some(ui) = MAIN.with(|m| m.get().and_then(|w| w.upgrade())) else { return };
-    let rows: Vec<SongRow> = match rt.library() {
+    let rows: Vec<(SharedString, SharedString)> = match rt.library() {
         Some(lib) => lib
             .songs()
             .iter()
-            .map(|s| SongRow {
-                title: SharedString::from(rt.resolve(&format::name(&s.name))),
-                subtitle: SharedString::from(rt.resolve(&format::artist_names(&lib, &s.artists))),
-            })
+            .map(|s| (rt.resolve(&format::name(&s.name)).into(), rt.resolve(&format::artist_names(&lib, &s.artists)).into()))
             .collect(),
         None => Vec::new(),
     };
-    ui.set_songs(ModelRc::new(VecModel::from(rows)));
+    *ui.songs.borrow_mut() = rows;
     let pm = rt.playback();
-    ui.set_playing(pm.progression().is_playing);
-    ui.set_now_playing(
-        match pm.current_song() {
-            Some(s) => format!("Now playing: {} ({}/{})", rt.resolve(&format::name(&s.song().name)), pm.index().map_or(0, |i| i + 1), pm.queue().len()),
-            None => "Nothing playing".into(),
+    ui.playing.set(pm.progression().is_playing);
+    *ui.now_playing.borrow_mut() = match pm.current_song() {
+        Some(s) => format!("Now playing: {} ({}/{})", rt.resolve(&format::name(&s.song().name)), pm.index().map_or(0, |i| i + 1), pm.queue().len()),
+        None => "Nothing playing".into(),
+    };
+    mark_dirty();
+}
+
+fn create_main(rt: &AppRuntime) -> Rc<MainWindow> {
+    let ui = Rc::new(MainWindow {
+        window: Window::new().expect("creating the main window"),
+        rt: rt.clone(),
+        songs: RefCell::default(),
+        now_playing: RefCell::default(),
+        status: RefCell::default(),
+        playing: Cell::new(false),
+        scroll: Scroll::new(),
+    });
+    // Weak: the window belongs to the state it shows.
+    let weak = Rc::downgrade(&ui);
+    MAIN.with(|m| {
+        let _ = m.set(weak.clone());
+    });
+    ui.window.set_view(move |ui| {
+        if let Some(w) = weak.upgrade() {
+            w.view(ui);
         }
-        .into(),
+    });
+    ui
+}
+
+fn create_lock(rt: &AppRuntime) -> Rc<LockWindow> {
+    let ui = Rc::new(LockWindow {
+        window: Window::new().expect("creating the lockscreen window"),
+        rt: rt.clone(),
+        lockscreen: RefCell::new(None),
+        cover: RefCell::default(),
+        backdrop: RefCell::default(),
+        title: RefCell::default(),
+        artist: RefCell::default(),
+        playing: Cell::new(false),
+    });
+    let weak = Rc::downgrade(&ui);
+    ui.window.set_view(move |ui| {
+        if let Some(w) = weak.upgrade() {
+            w.view(ui);
+        }
+    });
+    ui
+}
+
+fn play_song(rt: &AppRuntime, i: usize) {
+    let Some(cf) = rt.command_factory() else { return };
+    match cf.song_from_all(SongId(i as u32), ShuffleMode::Off) {
+        Some(cmd) => rt.playback().play(cmd),
+        None => status(format!("cannot play song {i}")),
+    }
+}
+
+fn shuffle_all(rt: &AppRuntime) {
+    if let Some(cmd) = rt.command_factory().and_then(|cf| cf.all(ShuffleMode::On)) {
+        rt.playback().play(cmd);
+    }
+}
+
+fn ask_for_storage(rt: &AppRuntime) {
+    let r = rt.clone();
+    rt.platform().request(
+        PlatformRequest::StoragePermission,
+        Box::new(move |resp| {
+            status(format!("storage permission: {resp:?}"));
+            if matches!(resp, PlatformResponse::Granted(true)) {
+                r.refresh();
+            }
+        }),
     );
 }
 
-fn create_main(rt: &AppRuntime) -> MainWindow {
-    let ui = MainWindow::new().expect("creating the main window");
-    MAIN.with(|m| {
-        let _ = m.set(ui.as_weak());
-    });
-    let r = rt.clone();
-    ui.on_song_clicked(move |i| {
-        let Some(cf) = r.command_factory() else { return };
-        match cf.song_from_all(SongId(i as u32), ShuffleMode::Off) {
-            Some(cmd) => r.playback().play(cmd),
-            None => status(format!("cannot play song {i}")),
-        }
-    });
-    let r = rt.clone();
-    ui.on_prev(move || r.playback().prev());
-    let r = rt.clone();
-    ui.on_toggle(move || r.playback().toggle_playing());
-    let r = rt.clone();
-    ui.on_next(move || r.playback().next());
-    let r = rt.clone();
-    ui.on_shuffle_all(move || {
-        if let Some(cmd) = r.command_factory().and_then(|cf| cf.all(ShuffleMode::On)) {
-            r.playback().play(cmd);
-        }
-    });
-    let r = rt.clone();
-    ui.on_storage(move || {
-        let r2 = r.clone();
-        r.platform().request(
-            PlatformRequest::StoragePermission,
-            Box::new(move |resp| {
-                status(format!("storage permission: {resp:?}"));
-                if matches!(resp, PlatformResponse::Granted(true)) {
-                    r2.refresh();
-                }
-            }),
-        );
-    });
-    let r = rt.clone();
-    ui.on_lockscreen(move || {
-        coverture_core::vm::lockscreen::enable_lockscreen_player(&r);
-        status(format!("lockscreen player setting: {}", r.settings().playback().lockscreen_player));
-    });
-    let r = rt.clone();
-    ui.on_share(move || {
-        if let Some(s) = r.playback().current_song() {
-            let ok = r.platform().share(&[(s.song().uri.clone(), "audio/*".into())]);
-            status(format!("share: {ok}"));
-        }
-    });
-    let r = rt.clone();
-    ui.on_equalizer(move || {
-        let ok = r.platform().open_equalizer(r.playback().audio_session_id());
-        status(format!("equalizer: {ok}"));
-    });
-    ui.on_pin_widget(pin_widget);
-    let r = rt.clone();
-    ui.on_observe(move || {
-        let on = !r.settings().should_be_observing();
-        r.settings().set_observing(on);
-        status(format!("observing: {on}"));
-    });
-    ui
+fn enable_lockscreen(rt: &AppRuntime) {
+    coverture_core::vm::lockscreen::enable_lockscreen_player(rt);
+    status(format!("lockscreen player setting: {}", rt.settings().playback().lockscreen_player));
+}
+
+fn share(rt: &AppRuntime) {
+    if let Some(s) = rt.playback().current_song() {
+        let ok = rt.platform().share(&[(s.song().uri.clone(), "audio/*".into())]);
+        status(format!("share: {ok}"));
+    }
+}
+
+fn open_equalizer(rt: &AppRuntime) {
+    let ok = rt.platform().open_equalizer(rt.playback().audio_session_id());
+    status(format!("equalizer: {ok}"));
+}
+
+fn toggle_observing(rt: &AppRuntime) {
+    let on = !rt.settings().should_be_observing();
+    rt.settings().set_observing(on);
+    status(format!("observing: {on}"));
 }
 
 /// `AppWidgetManager.requestPinAppWidget` (the launcher shows its "add widget" dialog).
@@ -307,23 +334,13 @@ impl UiHost for DemoUi {
         let ui = self.main.get_or_init(|| create_main(rt));
         self.subscribe(rt);
         refresh_main(rt);
-        Rc::new(MainHooks { ui: ui.clone_strong() })
+        Rc::new(MainHooks { ui: ui.clone() })
     }
 
     fn lockscreen_activity(&self, _env: &mut JNIEnv, _activity: &Activity, rt: &AppRuntime, lockscreen: Lockscreen) -> Rc<dyn ActivityHooks> {
-        let ui = self.lock.get_or_init(|| {
-            let ui = LockWindow::new().expect("creating the lockscreen window");
-            let r = rt.clone();
-            ui.on_toggle(move || r.playback().toggle_playing());
-            let r = rt.clone();
-            ui.on_prev(move || r.playback().prev());
-            let r = rt.clone();
-            ui.on_next(move || r.playback().next());
-            ui
-        });
-        let l = lockscreen.clone();
-        ui.on_unlock(move || l.request_unlock());
-        Rc::new(LockHooks { ui: ui.clone_strong(), rt: rt.clone(), lockscreen, sub: RefCell::new(None) })
+        let ui = self.lock.get_or_init(|| create_lock(rt));
+        *ui.lockscreen.borrow_mut() = Some(lockscreen.clone());
+        Rc::new(LockHooks { ui: ui.clone(), rt: rt.clone(), lockscreen, sub: RefCell::new(None) })
     }
 
     fn on_launch(&self, _env: &mut JNIEnv, _activity: &Activity, action: &LaunchAction) {
@@ -332,20 +349,20 @@ impl UiHost for DemoUi {
 }
 
 struct MainHooks {
-    ui: MainWindow,
+    ui: Rc<MainWindow>,
 }
 
 impl ActivityHooks for MainHooks {
     fn on_create(&self, env: &mut JNIEnv, activity: &Activity, _saved: &JObject) {
         log::info!("SYSDEMO: main onCreate");
-        if let Err(e) = coverture_android::ui::set_content(env, activity, self.ui.window()) {
+        if let Err(e) = coverture_android::ui::set_content(env, activity, &self.ui.window) {
             log::error!("SYSDEMO: set_content failed: {e}");
         }
     }
 }
 
 struct LockHooks {
-    ui: LockWindow,
+    ui: Rc<LockWindow>,
     rt: AppRuntime,
     lockscreen: Lockscreen,
     sub: RefCell<Option<Subscription>>,
@@ -353,40 +370,41 @@ struct LockHooks {
 
 fn refresh_lock(ui: &LockWindow, rt: &AppRuntime) {
     let pm = rt.playback();
-    ui.set_playing(pm.progression().is_playing);
+    ui.playing.set(pm.progression().is_playing);
     if let Some(s) = pm.current_song() {
-        ui.set_song_title(rt.resolve(&format::name(&s.song().name)).into());
-        ui.set_artist(rt.resolve(&format::artist_names(s.library(), &s.song().artists)).into());
+        *ui.title.borrow_mut() = rt.resolve(&format::name(&s.song().name)).into();
+        *ui.artist.borrow_mut() = rt.resolve(&format::artist_names(s.library(), &s.song().artists)).into();
     }
+    mark_dirty();
 }
 
 impl ActivityHooks for LockHooks {
     fn on_create(&self, env: &mut JNIEnv, activity: &Activity, _saved: &JObject) {
         log::info!("SYSDEMO: lockscreen onCreate");
-        if let Err(e) = coverture_android::ui::set_content(env, activity, self.ui.window()) {
+        if let Err(e) = coverture_android::ui::set_content(env, activity, &self.ui.window) {
             log::error!("SYSDEMO: set_content failed: {e}");
         }
         refresh_lock(&self.ui, &self.rt);
-        let weak = self.ui.as_weak();
+        let weak = Rc::downgrade(&self.ui);
         self.lockscreen.load_art(move |art| {
             let Some(ui) = weak.upgrade() else { return };
             match art {
                 Some(art) => {
                     log::info!("SYSDEMO: lockscreen art {}x{} backdrop {}x{}", art.cover.width, art.cover.height, art.backdrop.width, art.backdrop.height);
-                    ui.set_cover_art(art.cover_image());
-                    ui.set_backdrop(art.backdrop_image());
+                    ui.cover.replace(art.cover_image());
+                    ui.backdrop.replace(art.backdrop_image());
+                    mark_dirty();
                 }
                 None => log::info!("SYSDEMO: lockscreen has no art"),
             }
         });
         let r = self.rt.clone();
-        let ui = self.ui.as_weak();
+        LOCK.set(Rc::downgrade(&self.ui));
         let sub = self.rt.subscribe(move |e| {
             if matches!(e, AppEvent::Playback(_)) {
                 let r = r.clone();
-                let ui = ui.clone();
                 post_to_main(move || {
-                    if let Some(ui) = ui.upgrade() {
+                    if let Some(ui) = LOCK.with_borrow(Weak::upgrade) {
                         refresh_lock(&ui, &r);
                     }
                 });

@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use slint::Image;
+use coverture_ui::Image;
 
 use crate::support::image_from_rgba;
 

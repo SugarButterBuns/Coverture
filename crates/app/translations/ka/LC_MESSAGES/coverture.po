@@ -437,10 +437,6 @@ msgctxt "set_action_mode_next"
 msgid "Skip to next"
 msgstr "შემდეგზე გადასვლა"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "შავი თემა"
-
 msgctxt "set_images"
 msgid "Images"
 msgstr "სურათები"

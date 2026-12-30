@@ -961,14 +961,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Ponašanje"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Crna tema"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Koristi potpuno crnu tamnu temu"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Sadržaj"

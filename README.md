@@ -88,7 +88,7 @@ Requires Android 7.0 or later. Updating from 1.0: install the new APK over it; d
 
 ## How 2.0 is built
 
-- The app's code is Rust; its screens are written in [Slint](https://slint.dev) and compiled into Rust. Android's resources (manifest, widget layouts, icons) are plain resource files.
+- The app is written entirely in Rust, screens included: they are drawn by its own small interface layer (`crates/ui`). Android's resources (manifest, widget layouts, icons) are plain resource files.
 - The few Java classes Android needs to start an app are generated from Rust at build time (`crates/dexgen`, `crates/stubs`); there is no hand-written Java, Kotlin or C/C++.
 - The build needs no JDK and no Android build-tools: `crates/apkbuild` compiles the resources, writes the DEX, packages and signs the APKs in Rust.
 

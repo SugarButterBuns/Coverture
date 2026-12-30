@@ -1,62 +1,23 @@
 //! UI-side helpers shared by the real app, the desktop mock and the screenshot harness:
 //! theming (palettes, accents, dark/black mode, dynamic colour), locale selection for the
-//! bundled translations, RGBA -> `slint::Image` conversion and small formatting helpers.
+//! bundled translations, RGBA -> `Image` conversion and small formatting helpers.
 
-use slint::{Color, ComponentHandle, Global, Image, Rgba8Pixel, SharedPixelBuffer};
+use coverture_ui::{Color, Image};
 
 use crate::generated::palettes::{Scheme, ACCENTS};
 use crate::generated::string_keys::LANGUAGES;
+use crate::theme::TextSizes;
 use crate::ui::DynamicColors;
-use crate::{AccentChoice, Palette, Theme, Type};
+use crate::{AccentChoice, ComponentHandle, Palette, Theme};
+
+pub use crate::theme::TEXT_SIZES_SP;
 
 /// Index of the "dynamic" (Material You) accent in [`ACCENTS`].
 pub const DYNAMIC_ACCENT: usize = 16;
 /// Default accent (Accent.kt: blue on API < 31).
 pub const DEFAULT_ACCENT: usize = 5;
 
-fn c(argb: u32) -> Color {
-    Color::from_argb_encoded(argb)
-}
-
-/// Converts a generated Material scheme into the Slint `Palette` struct.
-pub fn palette_from_scheme(s: &Scheme) -> Palette {
-    Palette {
-        primary: c(s.primary),
-        on_primary: c(s.on_primary),
-        primary_container: c(s.primary_container),
-        on_primary_container: c(s.on_primary_container),
-        secondary: c(s.secondary),
-        on_secondary: c(s.on_secondary),
-        secondary_container: c(s.secondary_container),
-        on_secondary_container: c(s.on_secondary_container),
-        tertiary: c(s.tertiary),
-        on_tertiary: c(s.on_tertiary),
-        tertiary_container: c(s.tertiary_container),
-        on_tertiary_container: c(s.on_tertiary_container),
-        error: c(s.error),
-        on_error: c(s.on_error),
-        error_container: c(s.error_container),
-        on_error_container: c(s.on_error_container),
-        surface: c(s.surface),
-        on_surface: c(s.on_surface),
-        surface_variant: c(s.surface_variant),
-        on_surface_variant: c(s.on_surface_variant),
-        outline: c(s.outline),
-        outline_variant: c(s.outline_variant),
-        inverse_surface: c(s.inverse_surface),
-        inverse_on_surface: c(s.inverse_on_surface),
-        inverse_primary: c(s.inverse_primary),
-        surface_dim: c(s.surface_dim),
-        surface_bright: c(s.surface_bright),
-        surface_container_lowest: c(s.surface_container_lowest),
-        surface_container_low: c(s.surface_container_low),
-        surface_container: c(s.surface_container),
-        surface_container_high: c(s.surface_container_high),
-        surface_container_highest: c(s.surface_container_highest),
-    }
-}
-
-/// Theme setting (set_key_theme): the UI uses 0 = auto, 1 = light, 2 = dark; the original
+/// Night mode (set_key_theme). The original
 /// stores -1 / 1 / 2 (AppCompatDelegate night modes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ThemeMode {
@@ -64,23 +25,6 @@ pub enum ThemeMode {
     Auto,
     Light,
     Dark,
-}
-
-impl ThemeMode {
-    pub fn from_ui_index(i: i32) -> Self {
-        match i {
-            1 => Self::Light,
-            2 => Self::Dark,
-            _ => Self::Auto,
-        }
-    }
-    pub fn ui_index(self) -> i32 {
-        match self {
-            Self::Auto => 0,
-            Self::Light => 1,
-            Self::Dark => 2,
-        }
-    }
 }
 
 /// Everything that decides the colours of the UI.
@@ -104,6 +48,24 @@ impl Default for ThemeConfig {
 }
 
 impl ThemeConfig {
+    /// The entry of the theme list: 0 auto, 1 light, 2 dark, 3 OLED (dark and black).
+    pub fn choice(&self) -> i32 {
+        match self.mode {
+            ThemeMode::Auto => 0,
+            ThemeMode::Light => 1,
+            ThemeMode::Dark if self.black => 3,
+            ThemeMode::Dark => 2,
+        }
+    }
+    pub fn set_choice(&mut self, i: i32) {
+        self.mode = match i {
+            1 => ThemeMode::Light,
+            2 | 3 => ThemeMode::Dark,
+            _ => ThemeMode::Auto,
+        };
+        self.black = i == 3;
+    }
+
     pub fn is_dark(&self) -> bool {
         match self.mode {
             ThemeMode::Auto => self.system_dark,
@@ -128,14 +90,10 @@ impl ThemeConfig {
     }
 }
 
-/// Applies a theme to any window (each Slint window has its own copy of the globals).
-pub fn apply_theme<C>(component: &C, cfg: &ThemeConfig)
-where
-    C: ComponentHandle,
-    for<'a> Theme<'a>: Global<'a, C>,
-{
+/// Applies a theme to any window (each has its own state).
+pub fn apply_theme<C: ComponentHandle>(component: &C, cfg: &ThemeConfig) {
     let theme = component.global::<Theme>();
-    theme.set_palette(palette_from_scheme(&cfg.scheme()));
+    theme.set_palette(Palette::from_scheme(&cfg.scheme()));
     theme.set_dark(cfg.is_dark());
     theme.set_round_mode(cfg.round);
 }
@@ -158,7 +116,7 @@ pub fn accent_choices(cfg: &ThemeConfig) -> Vec<AccentChoice> {
             AccentChoice {
                 index: i as i32,
                 name_key: a.name_string.into(),
-                primary: c(scheme.primary),
+                primary: Color::from_argb(scheme.primary),
                 dynamic: i == DYNAMIC_ACCENT,
             }
         })
@@ -166,11 +124,7 @@ pub fn accent_choices(cfg: &ThemeConfig) -> Vec<AccentChoice> {
 }
 
 /// Sets the safe-area insets (logical pixels).
-pub fn apply_insets<C>(component: &C, top: f32, bottom: f32, left: f32, right: f32, ime: f32)
-where
-    C: ComponentHandle,
-    for<'a> Theme<'a>: Global<'a, C>,
-{
+pub fn apply_insets<C: ComponentHandle>(component: &C, top: f32, bottom: f32, left: f32, right: f32, ime: f32) {
     let t = component.global::<Theme>();
     t.set_inset_top(top);
     t.set_inset_bottom(bottom);
@@ -179,27 +133,10 @@ where
     t.set_ime_bottom(ime);
 }
 
-/// The text sizes, in sp, that the text styles use.
-pub const TEXT_SIZES_SP: [f32; 9] = [11.0, 12.0, 14.0, 16.0, 22.0, 24.0, 28.0, 32.0, 57.0];
-
 /// Applies the system font size: `px[i]` is the logical size of `TEXT_SIZES_SP[i]` (Android:
 /// `TypedValue.applyDimension(SP)` / density, which scales large text less since Android 14).
-pub fn apply_text_sizes<C>(component: &C, px: [f32; 9])
-where
-    C: ComponentHandle,
-    for<'a> Type<'a>: Global<'a, C>,
-{
-    let t = component.global::<Type>();
-    let [s11, s12, s14, s16, s22, s24, s28, s32, s57] = px;
-    t.set_s11(s11);
-    t.set_s12(s12);
-    t.set_s14(s14);
-    t.set_s16(s16);
-    t.set_s22(s22);
-    t.set_s24(s24);
-    t.set_s28(s28);
-    t.set_s32(s32);
-    t.set_s57(s57);
+pub fn apply_text_sizes<C: ComponentHandle>(component: &C, px: [f32; 9]) {
+    component.global::<Theme>().set_text_sizes(TextSizes(px));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -250,16 +187,10 @@ pub fn is_rtl(tag: &str) -> bool {
     RTL_LANGUAGES.contains(&lang.as_str())
 }
 
-/// Selects the bundled translation for `tag` and the layout direction. Must be called after
-/// the Slint platform was initialised (i.e. after the first window was created). All
-/// `@tr` strings of every window re-evaluate immediately (runtime locale switching).
-pub fn apply_locale<C>(component: &C, tag: &str)
-where
-    C: ComponentHandle,
-    for<'a> Theme<'a>: Global<'a, C>,
-{
-    let lang = bundled_language_for(tag);
-    let _ = slint::select_bundled_translation(lang);
+/// Selects the bundled translation for `tag` and the layout direction. Every window shows the
+/// new language with its next frame.
+pub fn apply_locale<C: ComponentHandle>(component: &C, tag: &str) {
+    crate::i18n::set_ui_language(bundled_language_for(tag));
     component.global::<Theme>().set_rtl(is_rtl(tag));
 }
 
@@ -269,14 +200,12 @@ where
 /// Wraps a tightly packed RGBA8 buffer (e.g. a decoded cover from the core image service).
 pub fn image_from_rgba(width: u32, height: u32, rgba: &[u8]) -> Image {
     assert_eq!(rgba.len(), (width * height * 4) as usize, "RGBA buffer size mismatch");
-    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba, width, height);
-    Image::from_rgba8(buffer)
+    Image::from_rgba8(width, height, rgba)
 }
 
 /// Same, for premultiplied-alpha buffers.
 pub fn image_from_rgba_premultiplied(width: u32, height: u32, rgba: &[u8]) -> Image {
-    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba, width, height);
-    Image::from_rgba8_premultiplied(buffer)
+    Image::from_rgba8_premultiplied(width, height, rgba)
 }
 
 // ---------------------------------------------------------------------------------------------

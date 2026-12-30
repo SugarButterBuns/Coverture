@@ -851,14 +851,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "व्यवहार"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "ब्लैक थीम"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "एक शुद्ध-काले डार्क थीम का उपयोग करें"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "सामग्री"

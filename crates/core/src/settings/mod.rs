@@ -358,6 +358,20 @@ impl AppSettings {
     pub fn set_black_theme(&self, v: bool) {
         self.prefs.put(keys::BLACK_THEME, Value::Bool(v));
     }
+    /// The entry of the theme list: [`Settings::theme`], or [`keys::THEME_OLED`].
+    pub fn theme_choice(&self) -> i32 {
+        match self.theme() {
+            2 if self.black_theme() => keys::THEME_OLED,
+            t => t,
+        }
+    }
+    /// Choose an entry of the theme list. OLED keeps the two values that older versions stored,
+    /// so an update (or going back) shows the same theme.
+    pub fn set_theme_choice(&self, choice: i32) {
+        let oled = choice == keys::THEME_OLED;
+        let theme = if oled { 2 } else { choice };
+        self.prefs.edit().put_int(keys::THEME, theme).put_bool(keys::BLACK_THEME, oled).commit();
+    }
     /// The accent.
     pub fn accent(&self) -> Accent {
         Accent::from_index(self.prefs.get_int(keys::ACCENT, Accent::default_for(self.sdk).0), self.sdk)

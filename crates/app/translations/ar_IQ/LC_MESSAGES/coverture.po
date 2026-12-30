@@ -953,14 +953,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "السلوك"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "السمة السوداء"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "استخدام سمة اللون الاسود النقي"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "محتوى"

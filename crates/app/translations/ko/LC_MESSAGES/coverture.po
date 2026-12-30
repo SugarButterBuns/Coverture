@@ -864,14 +864,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "동작"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "검정 테마"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "다크 테마에 검정색 사용"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "내용"

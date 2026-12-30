@@ -3,6 +3,8 @@
 
 /// `set_key_theme`.
 pub const THEME: &str = "KEY_THEME2";
+/// The "OLED" entry of the theme list: dark with [`BLACK_THEME`]. Never stored in [`THEME`].
+pub const THEME_OLED: i32 = 3;
 /// `set_key_black_theme`.
 pub const BLACK_THEME: &str = "KEY_BLACK_THEME";
 /// `set_key_accent`.

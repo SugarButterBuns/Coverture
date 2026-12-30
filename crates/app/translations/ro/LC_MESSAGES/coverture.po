@@ -730,14 +730,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "Comportament"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "Tema neagră"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "Utilizați o temă întunecată pur-negru"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "Conținut"

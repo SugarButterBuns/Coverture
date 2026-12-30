@@ -9,6 +9,7 @@ members = [
     "crates/legacy-sqlite",
     "crates/playback",
     "crates/core",
+    "crates/ui",
     "crates/android",
     "crates/android-demo",
     "crates/system-demo",

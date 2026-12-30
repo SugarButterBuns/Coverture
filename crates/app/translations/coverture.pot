@@ -969,14 +969,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr ""
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr ""
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr ""
-
 msgctxt "set_content"
 msgid "Content"
 msgstr ""
@@ -1375,6 +1367,10 @@ msgstr ""
 
 msgctxt "set_theme_night"
 msgid "Dark"
+msgstr ""
+
+msgctxt "set_theme_oled"
+msgid "OLED"
 msgstr ""
 
 msgctxt "set_ui"

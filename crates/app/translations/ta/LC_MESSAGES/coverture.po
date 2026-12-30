@@ -935,14 +935,6 @@ msgctxt "set_behavior"
 msgid "Behavior"
 msgstr "நடத்தை"
 
-msgctxt "set_black_mode"
-msgid "Black theme"
-msgstr "கருப்பு கருப்பொருள்"
-
-msgctxt "set_black_mode_desc"
-msgid "Use a pure black dark theme"
-msgstr "தூய-கருப்பு இருண்ட கருப்பொருளைப் பயன்படுத்தவும்"
-
 msgctxt "set_content"
 msgid "Content"
 msgstr "உள்ளடக்கம்"

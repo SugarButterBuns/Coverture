@@ -14,7 +14,7 @@ use coverture_core::model::Music;
 use coverture_core::text::Text;
 use coverture_core::vm::{self, HeaderKind, Item, Row};
 use musikr::{Library, Uid};
-use slint::{Model, ModelNotify, ModelTracker, SharedString};
+use coverture_ui::{Model, ModelNotify, SharedString};
 
 use super::covers::{self, Waiter};
 use crate::{InfoKind, ListRow, MusicType, RowKind};
@@ -177,7 +177,7 @@ impl RowModel {
     pub fn new() -> Rc<RowModel> {
         let m = Rc::new(RowModel {
             rows: RefCell::new(Rows::Specs(Vec::new())),
-            notify: ModelNotify::default(),
+            notify: ModelNotify,
             me: RefCell::new(Weak::new()),
             ids: RefCell::default(),
             active: Cell::new(None),
@@ -208,13 +208,6 @@ impl RowModel {
             }
             Rows::Specs(s) => s.get(index)?.uid,
         }
-    }
-
-    #[allow(dead_code)]
-    /// The index of a row id.
-    pub fn index_of_id(&self, id: i32) -> Option<usize> {
-        let uid = self.uid_of_id(id)?;
-        (0..self.len()).find(|i| self.uid_at(*i) == Some(uid))
     }
 
     fn id_for(&self, uid: Uid) -> i32 {
@@ -437,8 +430,16 @@ impl Model for RowModel {
         Some(self.build(&spec, row))
     }
 
-    fn model_tracker(&self) -> &dyn ModelTracker {
-        &self.notify
+    // Without building the row: its texts and cover are not needed for the layout.
+    fn class(&self, row: usize) -> Option<u32> {
+        match &*self.rows.borrow() {
+            Rows::Lazy { .. } => self.spec_at(row).map(|s| s.kind as u32),
+            Rows::Specs(s) => s.get(row).map(|s| s.kind as u32),
+        }
+    }
+    // The home lists hold one type of music each.
+    fn uniform(&self) -> bool {
+        matches!(&*self.rows.borrow(), Rows::Lazy { .. })
     }
 }
 

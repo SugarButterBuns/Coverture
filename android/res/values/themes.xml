@@ -3,7 +3,7 @@
     <!--
     Framework-only replacement for the original Material3 theme chain
     (Theme.Auxio -> V23 -> V27 -> V29 -> V31 -> Base -> Blue -> App). The UI itself is drawn by
-    Slint on a SurfaceView, so the window theme only has to get the window right: no action bar,
+    the app itself on a SurfaceView, so the window theme only has to get the window right: no action bar,
     edge-to-edge system bars, and a background matching the app's surface color so the first
     frame (and the pre-API-31 starting window) does not flash.
 

@@ -1,24 +1,37 @@
-//! The Slint `WindowAdapter` of one window, and its binding to an activity's
+//! The native side of one window ([`WindowAdapter`]), and its binding to an activity's
 //! `NativeSurfaceView`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-use i_slint_core::lengths::PhysicalEdges;
-use i_slint_core::window::{InputMethodRequest, WindowAdapterInternal, WindowInner};
-use i_slint_renderer_femtovg::{FemtoVGOpenGLRenderer, FemtoVGOpenGLRendererExt, FemtoVGRendererExt};
+use coverture_ui::damage::Damage;
+use coverture_ui::render::gl::GlRenderer;
+use coverture_ui::{Color, ImeRequest, Insets, PhysicalSize, PlatformError, WeakWindow, Window, WindowAdapter};
 use jni::JNIEnv;
 use jni::objects::{GlobalRef, JObject, JValue};
-use slint::platform::{WindowAdapter, WindowEvent};
-use slint::{LogicalPosition, LogicalSize, PhysicalSize, PlatformError};
 
-use super::egl::{GlContext, GlInterface};
+use super::egl::GlContext;
 use super::ime::Ime;
 use super::platform;
 use crate::components::Activity;
 use crate::rt::{self, JResult, LogErr, handles::next_handle, with_env};
 
 pub(crate) const VIEW_CLASS: &str = "org/oxycblt/auxio/rust/NativeSurfaceView";
+
+/// Insets in physical pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Edges {
+    pub top: i32,
+    pub bottom: i32,
+    pub left: i32,
+    pub right: i32,
+}
+
+impl Edges {
+    pub(crate) fn new(top: i32, bottom: i32, left: i32, right: i32) -> Self {
+        Edges { top, bottom, left, right }
+    }
+}
 
 pub(crate) struct Binding {
     pub view: GlobalRef,
@@ -27,18 +40,14 @@ pub(crate) struct Binding {
 
 pub(crate) struct AndroidWindowAdapter {
     pub(crate) id: i64,
-    window: slint::Window,
-    // Declared before `gl`: dropped first, while the GL context still exists.
-    renderer: FemtoVGOpenGLRenderer,
-    renderer_ready: Cell<bool>,
+    window: WeakWindow,
+    renderer: RefCell<Option<GlRenderer>>,
     gl: RefCell<Option<Rc<GlContext>>>,
-    size: Cell<PhysicalSize>,
-    scale_factor: Cell<f32>,
+    damage: RefCell<Damage>,
     needs_redraw: Cell<bool>,
-    visible: Cell<bool>,
     binding: RefCell<Option<Binding>>,
-    safe_area: Cell<PhysicalEdges>,
-    keyboard: Cell<PhysicalEdges>,
+    safe_area: Cell<Edges>,
+    keyboard: Cell<Edges>,
     light_bars: Cell<Option<bool>>,
     pub(crate) ime: Ime,
     pub(crate) input: super::input::InputState,
@@ -46,25 +55,27 @@ pub(crate) struct AndroidWindowAdapter {
 }
 
 impl AndroidWindowAdapter {
-    pub(crate) fn new() -> Rc<Self> {
+    pub(crate) fn new(window: WeakWindow) -> Rc<Self> {
         Rc::new_cyclic(|w: &Weak<Self>| Self {
             id: next_handle(),
-            window: slint::Window::new(w.clone() as Weak<dyn WindowAdapter>),
-            renderer: FemtoVGOpenGLRenderer::new_suspended(),
-            renderer_ready: Cell::new(false),
+            window,
+            renderer: RefCell::new(None),
             gl: RefCell::new(None),
-            size: Cell::new(PhysicalSize::new(0, 0)),
-            scale_factor: Cell::new(1.0),
+            damage: RefCell::default(),
             needs_redraw: Cell::new(true),
-            visible: Cell::new(false),
             binding: RefCell::new(None),
-            safe_area: Cell::new(PhysicalEdges::default()),
-            keyboard: Cell::new(PhysicalEdges::default()),
+            safe_area: Cell::new(Edges::default()),
+            keyboard: Cell::new(Edges::default()),
             light_bars: Cell::new(None),
             ime: Ime::default(),
             input: Default::default(),
             self_weak: w.clone(),
         })
+    }
+
+    /// The window, unless it is being created or dropped.
+    pub(crate) fn window(&self) -> Option<Window> {
+        self.window.upgrade()
     }
 
     pub(crate) fn rc(&self) -> Option<Rc<Self>> {
@@ -88,7 +99,7 @@ impl AndroidWindowAdapter {
     }
 
     pub(crate) fn scale_factor(&self) -> f32 {
-        self.scale_factor.get()
+        self.window().map_or(1.0, |w| w.scale_factor())
     }
 
     pub(crate) fn insets(&self) -> ([i32; 4], [i32; 4]) {
@@ -133,6 +144,7 @@ impl AndroidWindowAdapter {
             gl.clear_window();
         }
         self.ime.reset();
+        self.input.touched.set(false);
         if let Some(b) = self.binding.borrow_mut().take() {
             log::debug!("window {} unbound from {:?}", self.id, b.activity);
         }
@@ -147,21 +159,32 @@ impl AndroidWindowAdapter {
             return Ok(gl.clone());
         }
         self.drop_graphics();
-        let gl = GlContext::new().map_err(|e| PlatformError::Other(e.to_string()))?;
+        let gl = GlContext::new().map_err(|e| PlatformError(e.to_string()))?;
         *self.gl.borrow_mut() = Some(gl.clone());
         Ok(gl)
     }
 
     /// Releases the renderer's GPU state and the GL context.
     fn drop_graphics(&self) {
-        if self.renderer_ready.replace(false) {
-            if let Err(e) = self.renderer.clear_graphics_context() {
+        if let Some(renderer) = self.renderer.borrow_mut().take() {
+            // Dropping it frees its textures and programs, which needs their context.
+            if let Some(Err(e)) = self.gl.borrow().as_ref().map(|gl| gl.make_current()) {
                 log::warn!("clearing the graphics context: {e}");
             }
+            drop(renderer);
         }
         if let Some(gl) = self.gl.borrow_mut().take() {
             gl.clear_window();
         }
+    }
+
+    fn start_renderer(&self, gl: &GlContext) -> Result<(), PlatformError> {
+        gl.make_current().map_err(|e| PlatformError(e.to_string()))?;
+        // SAFETY: the context was just made current, and `proc_address` looks its functions up.
+        let renderer = unsafe { GlRenderer::new(|name| gl.proc_address(name)) }.map_err(PlatformError)?;
+        *self.renderer.borrow_mut() = Some(renderer);
+        self.damage.borrow_mut().reset();
+        Ok(())
     }
 
     pub(crate) fn surface_created(&self, env: &mut JNIEnv, holder: &JObject) -> JResult<()> {
@@ -181,11 +204,10 @@ impl AndroidWindowAdapter {
                     return Err(e);
                 }
             };
-            gl.set_window(native).map_err(|e| PlatformError::Other(e.to_string()))?;
-            if !self.renderer_ready.get() {
-                gl.make_current().map_err(|e| PlatformError::Other(e.to_string()))?;
-                self.renderer.set_opengl_context(GlInterface(gl.clone()))?;
-                self.renderer_ready.set(true);
+            gl.set_window(native).map_err(|e| PlatformError(e.to_string()))?;
+            self.damage.borrow_mut().reset();
+            if self.renderer.borrow().is_none() {
+                self.start_renderer(&gl)?;
             }
             if let Some((w, h)) = gl.window_size() {
                 self.set_physical_size(w, h);
@@ -204,13 +226,15 @@ impl AndroidWindowAdapter {
             self.set_physical_size(width as u32, height as u32);
         }
         // Draw right away so the new surface never shows stale or empty content.
-        slint::platform::update_timers_and_animations();
+        self.damage.borrow_mut().reset();
+        coverture_ui::update_timers();
         self.needs_redraw.set(true);
         self.render_if_needed();
         platform::schedule_timers();
     }
 
     pub(crate) fn surface_destroyed(&self) {
+        self.input.touched.set(false);
         if let Some(gl) = self.gl.borrow().as_ref() {
             gl.clear_window();
         }
@@ -218,7 +242,7 @@ impl AndroidWindowAdapter {
 
     pub(crate) fn release_gpu_resources_if_hidden(&self) {
         let hidden = self.gl.borrow().as_ref().is_none_or(|g| !g.has_window());
-        if hidden && self.renderer_ready.get() {
+        if hidden && self.renderer.borrow().is_some() {
             log::debug!("window {}: releasing GPU resources while hidden", self.id);
             self.drop_graphics();
             self.needs_redraw.set(true);
@@ -226,25 +250,51 @@ impl AndroidWindowAdapter {
     }
 
     pub(crate) fn can_render(&self) -> bool {
-        self.renderer_ready.get() && self.gl.borrow().as_ref().is_some_and(|g| g.has_window())
+        self.renderer.borrow().is_some() && self.gl.borrow().as_ref().is_some_and(|g| g.has_window())
     }
 
-    /// Renders if a redraw was requested and a surface exists. Returns whether it rendered.
+    pub(crate) fn wants_frame(&self) -> bool {
+        self.needs_redraw.get() && self.can_render()
+    }
+
+    pub(crate) fn is_touched(&self) -> bool {
+        self.input.touched.get() && self.can_render()
+    }
+
+    /// Renders if a redraw was requested and a surface exists. Returns whether it rendered: a frame
+    /// that looks like the last one is not drawn.
     pub(crate) fn render_if_needed(&self) -> bool {
-        if !self.needs_redraw.get() || !self.can_render() {
+        if !self.wants_frame() {
             return false;
         }
+        let Some(window) = self.window() else { return false };
         self.needs_redraw.set(false);
-        if let Err(e) = self.renderer.render() {
+        let scene = window.build();
+        self.contrast_system_bars(scene.background);
+        let drawn = {
+            let gl = self.gl.borrow().clone();
+            match (gl, &mut *self.renderer.borrow_mut()) {
+                (Some(gl), Some(renderer)) => gl.make_current().and_then(|()| {
+                    let damage = &mut *self.damage.borrow_mut();
+                    let Some(repaint) = damage.next(&scene, gl.buffer_age()) else { return Ok(false) };
+                    let height = scene.size.height;
+                    gl.set_region(&repaint.areas, height);
+                    renderer.render(&scene, damage, &repaint);
+                    gl.swap(&repaint.changed, height).map(|()| true)
+                }),
+                _ => return false,
+            }
+        };
+        drawn.unwrap_or_else(|e| {
             log::error!("window {}: rendering failed: {e}", self.id);
+            self.damage.borrow_mut().reset();
             let lost = self.gl.borrow().as_ref().is_some_and(|g| g.is_lost());
             if lost {
                 log::warn!("window {}: EGL context lost, recreating", self.id);
                 self.recover_context();
             }
-            return false;
-        }
-        true
+            false
+        })
     }
 
     fn recover_context(&self) {
@@ -260,11 +310,8 @@ impl AndroidWindowAdapter {
                         return Err(e);
                     }
                 };
-                gl.set_window(native).map_err(|e| PlatformError::Other(e.to_string()))?;
-                gl.make_current().map_err(|e| PlatformError::Other(e.to_string()))?;
-                self.renderer.set_opengl_context(GlInterface(gl))?;
-                self.renderer_ready.set(true);
-                Ok(())
+                gl.set_window(native).map_err(|e| PlatformError(e.to_string()))?;
+                self.start_renderer(&gl)
             })();
             if let Err(e) = r {
                 log::error!("window {}: recreating the context failed: {e}", self.id);
@@ -283,107 +330,64 @@ impl AndroidWindowAdapter {
     // -----------------------------------------------------------------------------------------
 
     fn set_physical_size(&self, width: u32, height: u32) {
-        let size = PhysicalSize::new(width, height);
-        if self.size.replace(size) != size {
-            let scale = self.scale_factor.get();
-            self.window.dispatch_event(WindowEvent::Resized { size: size.to_logical(scale) });
-            self.update_slint_insets();
-            self.request_redraw_internal();
+        if let Some(w) = self.window() {
+            w.set_size(PhysicalSize::new(width, height));
         }
     }
 
     pub(crate) fn set_scale_factor(&self, scale: f32) {
-        if (self.scale_factor.get() - scale).abs() > f32::EPSILON || self.window.scale_factor() != scale {
-            self.scale_factor.set(scale);
-            self.window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: scale });
-            let size = self.size.get();
-            if size.width > 0 {
-                self.window.dispatch_event(WindowEvent::Resized { size: size.to_logical(scale) });
-            }
-            self.update_slint_insets();
-            self.request_redraw_internal();
+        if let Some(w) = self.window() {
+            w.set_scale_factor(scale);
+            self.update_insets();
         }
     }
 
-    pub(crate) fn set_insets(&self, safe_area: PhysicalEdges, keyboard: PhysicalEdges) {
-        let safe_changed = self.safe_area.replace(safe_area) != safe_area;
-        let keyboard_changed = self.keyboard.replace(keyboard) != keyboard;
-        if safe_changed || keyboard_changed {
-            self.update_slint_insets();
-            self.request_redraw_internal();
-        }
+    pub(crate) fn set_insets(&self, safe_area: Edges, keyboard: Edges) {
+        self.safe_area.set(safe_area);
+        self.keyboard.set(keyboard);
+        self.update_insets();
     }
 
-    fn update_slint_insets(&self) {
-        let scale = self.scale_factor.get();
-        WindowInner::from_pub(&self.window).set_window_item_safe_area(self.safe_area.get().to_logical(scale));
-        let k = self.keyboard.get();
-        let size = self.size.get().to_logical(scale);
-        let (origin, ksize) = if k.bottom > 0 {
-            let h = k.bottom as f32 / scale;
-            (LogicalPosition::new(0.0, size.height - h), LogicalSize::new(size.width, h))
-        } else {
-            (LogicalPosition::new(0.0, 0.0), LogicalSize::new(0.0, 0.0))
-        };
-        self.window.set_virtual_keyboard(origin, ksize, i_slint_core::InternalToken);
+    /// Hands the insets to the window, which redraws if they changed.
+    fn update_insets(&self) {
+        let Some(w) = self.window() else { return };
+        let (e, k, px) = (self.safe_area.get(), self.keyboard.get(), |v: i32| v as f32 / w.scale_factor());
+        w.set_safe_area(Insets { top: px(e.top), bottom: px(e.bottom), left: px(e.left), right: px(e.right) });
+        w.set_keyboard_height(px(k.bottom.max(0)));
     }
 
-    pub(crate) fn set_active(&self, active: bool) {
-        self.window.dispatch_event(WindowEvent::WindowActiveChanged(active));
-    }
-}
-
-impl WindowAdapter for AndroidWindowAdapter {
-    fn window(&self) -> &slint::Window {
-        &self.window
-    }
-
-    fn size(&self) -> PhysicalSize {
-        self.size.get()
-    }
-
-    fn renderer(&self) -> &dyn slint::platform::Renderer {
-        &self.renderer
-    }
-
-    fn request_redraw(&self) {
-        self.request_redraw_internal();
-    }
-
-    fn set_visible(&self, visible: bool) -> Result<(), PlatformError> {
-        self.visible.set(visible);
-        if visible {
-            self.request_redraw_internal();
-        }
-        Ok(())
-    }
-
-    fn update_window_properties(&self, properties: slint::platform::WindowProperties<'_>) {
-        // Contrast the system bar icons with the window background.
-        let c = properties.background().color();
-        let luma = 0.299 * c.red() as f32 + 0.587 * c.green() as f32 + 0.114 * c.blue() as f32;
-        let light = c.alpha() == 0 || luma > 127.5;
+    /// Dark system bar icons on a light window background, and the other way round.
+    fn contrast_system_bars(&self, background: Color) {
+        let light = background.luma() > 127.5;
         if self.light_bars.replace(Some(light)) != Some(light) {
             if let Some(a) = self.activity() {
                 let _ = with_env(|env| set_light_system_bars(env, &a, light));
             }
         }
     }
+}
 
-    fn internal(&self, _: i_slint_core::InternalToken) -> Option<&dyn WindowAdapterInternal> {
-        Some(self)
+impl Drop for AndroidWindowAdapter {
+    fn drop(&mut self) {
+        self.drop_graphics();
     }
 }
 
-impl WindowAdapterInternal for AndroidWindowAdapter {
-    fn input_method_request(&self, request: InputMethodRequest) {
-        if let Some(this) = self.rc() {
-            super::ime::input_method_request(&this, request);
+impl WindowAdapter for AndroidWindowAdapter {
+    fn request_redraw(&self) {
+        self.request_redraw_internal();
+    }
+
+    fn set_visible(&self, visible: bool) {
+        if visible {
+            self.request_redraw_internal();
         }
     }
 
-    fn safe_area_inset(&self) -> PhysicalEdges {
-        self.safe_area.get()
+    fn ime_request(&self, request: ImeRequest) {
+        if let Some(this) = self.rc() {
+            super::ime::ime_request(&this, request);
+        }
     }
 }
 

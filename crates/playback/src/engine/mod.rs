@@ -41,6 +41,13 @@ use crate::track::TrackMedia;
 const WRITE_CHUNK_FRAMES: usize = 2048;
 /// Poll interval while waiting for the sink to play out data.
 const POLL: Duration = Duration::from_millis(4);
+const MIN_NAP: Duration = Duration::from_millis(2);
+/// Longest sleep while the sink plays out its last data (it may still have padding to write).
+const DRAIN_NAP: Duration = Duration::from_millis(100);
+/// For this long after the output (re)starts, wake at least every [`SETTLE_NAP`]: a device takes
+/// a moment to start, and the reported position runs on from the last look at its clock.
+const SETTLE: Duration = Duration::from_millis(1000);
+const SETTLE_NAP: Duration = Duration::from_millis(40);
 /// The most channels sent to a sink (Android's `AudioTrack` takes at most 8); streams with more
 /// are downmixed to stereo.
 pub const MAX_SINK_CHANNELS: u16 = 8;
@@ -80,6 +87,8 @@ pub(crate) enum Cmd {
     Seek { seq: u64, generation: u64, position_ms: u64 },
     Stop { seq: u64, generation: u64 },
     SetGain { entry: EntryId, gain: f32 },
+    /// The volume in [`Shared`] changed (the engine may be asleep).
+    Volume,
     Shutdown,
 }
 
@@ -200,6 +209,7 @@ impl Engine {
             error_reported: false,
             last_advancing: false,
             sink_blocked: false,
+            started_at: Instant::now(),
             sink_retry_at: None,
             sink_failures: 0,
             configure_failures: 0,
@@ -227,6 +237,7 @@ impl Engine {
     /// ReplayGain, in hardware if the sink supports it.
     pub fn set_volume(&self, volume: f32) {
         self.shared.volume.store(volume.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        self.send(Cmd::Volume);
     }
 
     /// The current output volume (without the duck multiplier).
@@ -238,6 +249,7 @@ impl Engine {
     /// [`set_volume`](Self::set_volume)'s value, so the two never clash.
     pub fn set_duck_volume(&self, duck: f32) {
         self.shared.duck.store(duck.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        self.send(Cmd::Volume);
     }
 
     /// The current duck multiplier.
@@ -323,6 +335,8 @@ struct Worker {
     error_reported: bool,
     last_advancing: bool,
     sink_blocked: bool,
+    /// When the output last (re)started.
+    started_at: Instant,
     /// The sink failed: don't touch it again before this.
     sink_retry_at: Option<Instant>,
     /// Consecutive sink failures (backoff exponent); reset by a successful write.
@@ -406,16 +420,31 @@ impl Worker {
             }
         }
         if self.sink_blocked {
-            return Wait::Timeout(Duration::from_millis(2));
+            return Wait::Timeout(self.nap(self.sink.refill_after()));
         }
         let has_data = self.pending_pos < self.pending.len();
         if has_data && self.sink_format.is_some() && self.pending_sink_format() != self.sink_format {
             // Waiting for the sink to play out before reconfiguring for the new format: nothing
-            // to do but poll the playback head.
-            return Wait::Timeout(POLL);
+            // to do but wait for the playback head.
+            return Wait::Timeout(self.nap(DRAIN_NAP).max(POLL));
         }
         let can_decode = !self.writer_eos && self.chain.back().is_some_and(|s| s.stream.is_some());
-        if has_data || can_decode { Wait::Poll } else { Wait::Timeout(POLL) }
+        if has_data || can_decode { Wait::Poll } else { Wait::Timeout(self.nap(DRAIN_NAP).max(POLL)) }
+    }
+
+    /// How long the engine may sleep, at most `limit`: until the next item, or the end of what was
+    /// written, becomes audible. Commands wake it at any time.
+    fn nap(&self, limit: Duration) -> Duration {
+        let limit = if self.started_at.elapsed() < SETTLE { limit.min(SETTLE_NAP) } else { limit };
+        let Some(format) = self.sink_format else { return limit };
+        let next = self.chain.get(1).map_or(self.sink_written, |s| s.sink_start);
+        let left = next.saturating_sub(self.played());
+        limit.min(Duration::from_secs_f64(left as f64 / format.sample_rate.max(1) as f64)).max(MIN_NAP)
+    }
+
+    fn start_sink(&mut self) {
+        self.started_at = Instant::now();
+        self.sink.play();
     }
 
     /// The sink format the pending samples need.
@@ -448,7 +477,7 @@ impl Worker {
                 }
                 self.chain.push_back(slot);
                 if self.play_when_ready && self.sink_format.is_some() {
-                    self.sink.play();
+                    self.start_sink();
                 }
                 self.state_changed();
             }
@@ -465,7 +494,7 @@ impl Worker {
                     self.resume_through_pause = true;
                 }
                 if self.sink_format.is_some() && !self.chain.is_empty() {
-                    self.sink.play();
+                    self.start_sink();
                 }
                 self.state_changed();
             }
@@ -501,6 +530,8 @@ impl Worker {
                         n.item.gain = gain;
                     }
             }
+            // Applied by the loop, before anything else is written.
+            Cmd::Volume => {}
             Cmd::Shutdown => self.shutdown = true,
         }
     }
@@ -587,7 +618,7 @@ impl Worker {
         front.written = 0;
         self.chain.push_back(front);
         if self.play_when_ready && self.sink_format.is_some() {
-            self.sink.play();
+            self.start_sink();
         }
     }
 
@@ -724,7 +755,7 @@ impl Worker {
                 if self.drain_hinted {
                     // More data after a drain hint: make sure the sink runs again.
                     self.drain_hinted = false;
-                    self.sink.play();
+                    self.start_sink();
                 }
                 let ch = fmt.channels as usize;
                 let end = (self.pending_pos + WRITE_CHUNK_FRAMES * ch).min(self.pending.len());
@@ -824,7 +855,7 @@ impl Worker {
                 self.applied_volume = f32::NAN;
                 self.apply_volume();
                 if self.play_when_ready {
-                    self.sink.play();
+                    self.start_sink();
                 }
                 let id = self.sink.audio_session_id();
                 self.shared.status.lock().unwrap().audio_session_id = id;

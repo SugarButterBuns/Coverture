@@ -1,4 +1,4 @@
-//! Cover images: conversion to `android.graphics.Bitmap` / `slint::Image`, and the pixel work the
+//! Cover images: conversion to `android.graphics.Bitmap` / `coverture_ui::Image`, and the pixel work the
 //! original did with Coil transformations and `RenderEffect` (crop, scale, round, blur) — in
 //! Rust, on straight RGBA8 buffers.
 
@@ -8,10 +8,9 @@ use jni::objects::{JObject, JValue};
 
 use crate::rt::{self, JResult};
 
-/// A Slint image of a cover (for the UI crate).
-pub fn slint_image(img: &CoverImage) -> slint::Image {
-    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&img.rgba, img.width, img.height);
-    slint::Image::from_rgba8(buf)
+/// A cover as an image for the interface.
+pub fn ui_image(img: &CoverImage) -> coverture_ui::Image {
+    coverture_ui::Image::from_rgba8(img.width, img.height, &img.rgba)
 }
 
 /// A `Bitmap` (ARGB_8888) with the pixels of `img`.

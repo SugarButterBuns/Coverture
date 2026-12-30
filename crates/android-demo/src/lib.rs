@@ -1,4 +1,4 @@
-//! On-device test app for `coverture-android`: a Slint UI in `MainActivity` (and a second window
+//! On-device test app for `coverture-android`: a small UI in `MainActivity` (and a second window
 //! in `LockscreenActivity`), tone playback through the playback engine + `AudioTrackSink`, and
 //! a self-test of the `MediaCodec` fallback decoder on an Opus file encoded on the device.
 //!
@@ -6,9 +6,10 @@
 
 #![cfg(target_os = "android")]
 
+mod kit;
 mod media;
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -19,91 +20,86 @@ use coverture_android::components::{Activity, ActivityHooks, ActivityKind, Compo
 use coverture_android::jni::JNIEnv;
 use coverture_android::jni::objects::{JObject, JValue};
 use coverture_android::rt;
+use kit::{BODY, Column, HEADING, TITLE};
 use playback::{
     FallbackDecoder, MediaSource, Parent, PlaybackCommand, PlaybackConfig, PlaybackHost, PlaybackListener,
     PlaybackStateManager, Progression, ReplayGainAdjustment, Track, TrackMedia,
 };
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use coverture_ui::{Align, Color, Image, Rect, Scroll, SharedString, Ui, Window, mark_dirty};
 
-slint::slint! {
-    #[edition = "1.19"]
-    import { Button, LineEdit, ListView, CheckBox, Palette } from "std-widgets.slint";
+/// One demo window and what it shows.
+struct DemoWindow {
+    window: Window,
+    second: bool,
+    status: RefCell<String>,
+    typed: RefCell<SharedString>,
+    animate: RefCell<bool>,
+    scroll: Rc<Scroll>,
+    thumbs: Vec<Image>,
+}
 
-    export struct Row { title: string, subtitle: string, color: color, image: image }
+impl DemoWindow {
+    fn set_status(&self, text: String) {
+        *self.status.borrow_mut() = text;
+        mark_dirty();
+    }
 
-    export component DemoWindow inherits Window {
-        in property <string> heading: "Coverture Android demo";
-        in property <[Row]> rows;
-        in-out property <string> status: "Idle";
-        in-out property <string> typed;
-        in-out property <bool> animate: true;
-        in property <bool> second-window: false;
-        callback play-wav();
-        callback play-opus();
-        callback toggle();
-        callback open-second();
-        callback focus-test();
-        callback row-clicked(int);
-
-        background: Palette.background;
-
-        VerticalLayout {
-            padding-top: root.safe-area-insets.top + 8px;
-            padding-bottom: max(root.safe-area-insets.bottom, root.virtual-keyboard-size.height) + 8px;
-            padding-left: root.safe-area-insets.left + 8px;
-            padding-right: root.safe-area-insets.right + 8px;
-            spacing: 8px;
-
-            Text { text: root.heading; font-size: 22px; font-weight: 700; color: Palette.foreground; }
-            Text { text: "Unicode: Ελληνικά · Русский · 日本語 · 한국어 · العربية · हिन्दी"; color: Palette.foreground; wrap: word-wrap; }
-
-            if !root.second-window: HorizontalLayout {
-                spacing: 8px;
-                Button { text: "Play WAV"; clicked => { root.play-wav(); } }
-                Button { text: "Play Opus"; clicked => { root.play-opus(); } }
-                Button { text: "Play/Pause"; clicked => { root.toggle(); } }
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                if !root.second-window: Button { text: "2nd window"; clicked => { root.open-second(); } }
-                if !root.second-window: Button { text: "Focus test"; clicked => { root.focus-test(); } }
-                CheckBox { text: "Animate"; checked <=> root.animate; }
-            }
-            LineEdit { placeholder-text: "Type here"; text <=> root.typed; }
-            Text { text: "Typed: " + root.typed; color: Palette.foreground; }
-            Text { text: root.status; color: Palette.foreground; wrap: word-wrap; }
-
-            Rectangle {
-                height: 36px;
-                border-radius: 6px;
-                background: Palette.alternate-background;
-                Rectangle {
-                    property <float> phase: root.animate ? animation-tick() / 1000ms : 0;
-                    width: 36px; height: 36px; border-radius: 18px;
-                    x: (parent.width - self.width) * (1 + Math.sin(self.phase * 180deg)) / 2;
-                    background: hsv(Math.mod(self.phase * 60, 360), 0.8, 0.9);
-                }
-            }
-
-            ListView {
-                vertical-stretch: 1;
-                for row[i] in root.rows: TouchArea {
-                    height: 64px;
-                    clicked => { root.row-clicked(i); }
-                    HorizontalLayout {
-                        padding: 6px;
-                        spacing: 10px;
-                        Rectangle { width: 52px; background: row.color; border-radius: 8px; }
-                        Image { width: 52px; source: row.image; image-fit: cover; }
-                        VerticalLayout {
-                            alignment: center;
-                            Text { text: row.title; color: Palette.foreground; font-size: 16px; }
-                            Text { text: row.subtitle; color: Palette.foreground; opacity: 0.7; }
-                        }
-                    }
-                }
-            }
+    fn view(self: &Rc<Self>, ui: &mut Ui) {
+        let mut col = Column::new(ui, self.window.system_dark());
+        let c = col.c;
+        col.text(ui, if self.second { "Second window (LockscreenActivity)" } else { "Coverture Android demo" }, &HEADING, c.text);
+        col.text(ui, "Unicode: Ελληνικά · Русский · 日本語 · 한국어 · العربية · हिन्दी", &BODY, c.text);
+        if !self.second {
+            col.buttons(ui, &[
+                ("Play WAV", Rc::new(|| player().play_file("tone.wav"))),
+                ("Play Opus", Rc::new(|| player().play_file("tone_ref.opus"))),
+                ("Play/Pause", Rc::new(|| player().toggle())),
+            ]);
         }
+        let me = self.clone();
+        let animate: Rc<dyn Fn()> = Rc::new(move || {
+            me.animate.replace_with(|on| !*on);
+            mark_dirty();
+        });
+        if self.second {
+            col.buttons(ui, &[("Animate", animate)]);
+        } else {
+            col.buttons(ui, &[("2nd window", Rc::new(open_second)), ("Focus test", Rc::new(focus_steal_test)), ("Animate", animate)]);
+        }
+        let typed = self.typed.borrow().clone();
+        let me = self.clone();
+        col.field(ui, &typed, move |t| {
+            me.typed.replace(t);
+            mark_dirty();
+        });
+        col.text(ui, &format!("Typed: {typed}"), &BODY, c.text);
+        col.text(ui, &self.status.borrow(), &BODY, c.text);
+
+        let bar = col.take(36.0);
+        ui.rect(bar, 6.0, c.button);
+        let mut phase = 0.0;
+        if *self.animate.borrow() {
+            phase = ui.now().as_secs_f32();
+            ui.keep_animating();
+        }
+        let x = bar.x + (bar.w - 36.0) * (1.0 + (phase * std::f32::consts::PI).sin()) / 2.0;
+        ui.rect(Rect::new(x, bar.y, 36.0, 36.0), 18.0, Color::rgb(230, 90, 60));
+
+        let me = self.clone();
+        let clicked: Rc<dyn Fn(usize)> = Rc::new(move |i| {
+            me.set_status(format!("Clicked Row {i}"));
+            log::info!("DEMO: row clicked {i}");
+        });
+        col.list(ui, &self.scroll, 200, 64.0, clicked, |ui, i, r| {
+            let mut r = r.inset(6.0, 6.0);
+            let swatch = Color::rgb((i * 53 % 256) as u8, (i * 97 % 256) as u8, (i * 151 % 256) as u8);
+            ui.rect(Rect::new(r.x, r.y, 52.0, r.h), 8.0, swatch);
+            ui.image(Rect::new(r.x + 62.0, r.y, 52.0, r.h), &self.thumbs[i % self.thumbs.len()], 0.0);
+            r = Rect::new(r.x + 124.0, r.y, r.w - 124.0, r.h);
+            let title = r.cut_top(r.h / 2.0);
+            ui.text(title, &format!("Row {i}").into(), &TITLE, Align::Left, c.text);
+            ui.text(r, &format!("Subtitle with some text · item #{i}").into(), &BODY, Align::Left, c.dim);
+        });
     }
 }
 
@@ -125,8 +121,8 @@ fn init() {
 // ---------------------------------------------------------------------------------------------
 
 thread_local! {
-    static MAIN_UI: OnceCell<DemoWindow> = const { OnceCell::new() };
-    static SECOND_UI: OnceCell<DemoWindow> = const { OnceCell::new() };
+    static MAIN_UI: OnceCell<Rc<DemoWindow>> = const { OnceCell::new() };
+    static SECOND_UI: OnceCell<Rc<DemoWindow>> = const { OnceCell::new() };
 }
 
 fn with_ui<R>(kind: ActivityKind, f: impl FnOnce(&DemoWindow) -> R) -> R {
@@ -139,71 +135,56 @@ fn with_ui<R>(kind: ActivityKind, f: impl FnOnce(&DemoWindow) -> R) -> R {
 
 fn set_status(text: String) {
     log::info!("DEMO: status: {text}");
-    let _ = slint::invoke_from_event_loop(move || {
+    let _ = coverture_ui::invoke_from_event_loop(move || {
         MAIN_UI.with(|c| {
             if let Some(ui) = c.get() {
-                ui.set_status(text.into());
+                ui.set_status(text);
             }
         })
     });
 }
 
-fn thumbnail(seed: u32) -> slint::Image {
-    let mut buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(64, 64);
-    let (w, _h) = (buf.width(), buf.height());
-    for (i, px) in buf.make_mut_slice().iter_mut().enumerate() {
-        let (x, y) = (i as u32 % w, i as u32 / w);
-        *px = slint::Rgba8Pixel {
-            r: ((x * 4 + seed * 37) % 256) as u8,
-            g: ((y * 4 + seed * 91) % 256) as u8,
-            b: (((x ^ y) * 4 + seed * 13) % 256) as u8,
-            a: 255,
-        };
-    }
-    slint::Image::from_rgba8(buf)
-}
-
-fn create_ui(kind: ActivityKind) -> DemoWindow {
-    let ui = DemoWindow::new().expect("creating the Slint window");
-    let thumbs: Vec<slint::Image> = (0..8).map(thumbnail).collect();
-    let rows: Vec<Row> = (0..200)
-        .map(|i| Row {
-            title: SharedString::from(format!("Row {i}")),
-            subtitle: SharedString::from(format!("Subtitle with some text · item #{i}")),
-            color: slint::Color::from_rgb_u8((i * 53 % 256) as u8, (i * 97 % 256) as u8, (i * 151 % 256) as u8),
-            image: thumbs[i % thumbs.len()].clone(),
+fn thumbnail(seed: u32) -> Image {
+    let rgba: Vec<u8> = (0..64 * 64u32)
+        .flat_map(|i| {
+            let (x, y) = (i % 64, i / 64);
+            [(x * 4 + seed * 37) as u8, (y * 4 + seed * 91) as u8, ((x ^ y) * 4 + seed * 13) as u8, 255]
         })
         .collect();
-    ui.set_rows(ModelRc::new(VecModel::from(rows)));
-    if kind == ActivityKind::Lockscreen {
-        ui.set_heading("Second window (LockscreenActivity)".into());
-        ui.set_second_window(true);
-    }
-    let weak = ui.as_weak();
-    ui.on_row_clicked(move |i| {
-        if let Some(ui) = weak.upgrade() {
-            let title = ui.get_rows().row_data(i as usize).map(|r| r.title.to_string()).unwrap_or_default();
-            ui.set_status(format!("Clicked {title}").into());
-            log::info!("DEMO: row clicked {i}");
+    Image::from_rgba8(64, 64, &rgba)
+}
+
+fn create_ui(kind: ActivityKind) -> Rc<DemoWindow> {
+    let ui = Rc::new(DemoWindow {
+        window: Window::new().expect("creating the window"),
+        second: kind == ActivityKind::Lockscreen,
+        status: RefCell::new("Idle".into()),
+        typed: RefCell::default(),
+        animate: RefCell::new(true),
+        scroll: Scroll::new(),
+        thumbs: (0..8).map(thumbnail).collect(),
+    });
+    // Weak: the window belongs to the state it shows.
+    let weak = Rc::downgrade(&ui);
+    ui.window.set_view(move |ui| {
+        if let Some(w) = weak.upgrade() {
+            w.view(ui);
         }
     });
-    ui.on_play_wav(|| player().play_file("tone.wav"));
-    ui.on_play_opus(|| player().play_file("tone_ref.opus"));
-    ui.on_toggle(|| player().toggle());
-    ui.on_focus_test(focus_steal_test);
-    ui.on_open_second(|| {
-        let _ = rt::with_env(|env| {
-            let Some(main) = Activity::find(ActivityKind::Main) else { return Ok(()) };
-            let class = rt::class(env, "org/oxycblt/auxio/playback/lockscreen/LockscreenActivity")?;
-            let intent = env.new_object(
-                "android/content/Intent",
-                "(Landroid/content/Context;Ljava/lang/Class;)V",
-                &[JValue::Object(main.obj()), JValue::Object(class.as_obj())],
-            )?;
-            main.start_activity(env, &intent)
-        });
-    });
     ui
+}
+
+fn open_second() {
+    let _ = rt::with_env(|env| {
+        let Some(main) = Activity::find(ActivityKind::Main) else { return Ok(()) };
+        let class = rt::class(env, "org/oxycblt/auxio/playback/lockscreen/LockscreenActivity")?;
+        let intent = env.new_object(
+            "android/content/Intent",
+            "(Landroid/content/Context;Ljava/lang/Class;)V",
+            &[JValue::Object(main.obj()), JValue::Object(class.as_obj())],
+        )?;
+        main.start_activity(env, &intent)
+    });
 }
 
 /// Another focus owner (in this process) takes transient focus for 3 s, then abandons it: the
@@ -253,7 +234,7 @@ impl ActivityHooks for DemoActivity {
     fn on_create(&self, env: &mut JNIEnv, activity: &Activity, saved: &JObject) {
         log::info!("DEMO: {:?} onCreate (restored: {})", activity, !saved.is_null());
         with_ui(activity.kind(), |ui| {
-            if let Err(e) = coverture_android::ui::set_content(env, activity, ui.window()) {
+            if let Err(e) = coverture_android::ui::set_content(env, activity, &ui.window) {
                 log::error!("DEMO: set_content failed: {e}");
             }
         });
