@@ -3,7 +3,7 @@
 Coverture 2.1 makes the app smoother, fixes the mini player, adds an OLED theme and does less work
 in the background. All of its screens are now written in Rust too, on Coverture's own drawing code.
 **Screen reader users**: TalkBack still can't read the app's screens, so please stay on 1.0 for now
-([details](RELEASE_NOTES_2.0.md#the-downsides)).
+([details](https://github.com/SugarButterBuns/Coverture/blob/rust-2.0/RELEASE_NOTES_2.0.md#the-downsides)).
 
 > If something doesn't work the way it did before, please
 > [open an issue](https://github.com/SugarButterBuns/Coverture/issues).
@@ -34,6 +34,8 @@ uninstalling deletes your settings, playlists and queue.
 - **Less work for the processor.** With the screen off, the app wakes the processor about 2 times a
   second while playing. With the screen on, only the parts that change are drawn again: on a
   Pixel 10a, playing uses about a third to almost half less processor time than in 2.0.
+- **Smaller downloads.** The APKs are about a quarter smaller than 2.0's: 6.3 MB instead of 8.3 MB
+  for arm64-v8a, and 25 MB instead of 33 MB for the universal one.
 - **No more Slint.** The screens were drawn with a separate toolkit in 2.0. Now they are plain Rust
   code in this repository.
 
